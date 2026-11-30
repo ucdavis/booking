@@ -35,7 +35,10 @@ public static class TelemetryHelper
         services.AddOpenTelemetry()
             .WithTracing(t => t
                     .SetSampler(new TraceIdRatioBasedSampler(0.2))
-                    .AddAspNetCoreInstrumentation()
+                    .AddAspNetCoreInstrumentation(options =>
+                    {
+                        options.Filter = context => context.Request.Path != Server.Development.Graph.DevelopmentGraphConnection.CallbackPath;
+                    })
                     .AddHttpClientInstrumentation()
                     .AddOtlpExporter()
             )
