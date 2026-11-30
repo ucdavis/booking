@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text;
 using FluentAssertions;
 using Microsoft.Identity.Client;
 using Microsoft.Extensions.Configuration;
@@ -9,7 +7,7 @@ using Server.Development.Graph;
 
 namespace Server.Tests.Development;
 
-public class GraphCalendarProbeTests
+public class GraphConnectionTests
 {
     [Fact]
     public async Task Connect_requests_fresh_signin_without_a_username_hint_and_preserves_state_and_pkce()
@@ -18,7 +16,6 @@ public class GraphCalendarProbeTests
         var environment = new TestEnvironment("Development") { ContentRootPath = root };
         var configuration = Configuration();
         configuration["Graph:RedirectUri"] = "http://localhost:5173/api/development-graph/callback";
-        configuration["Graph:Username"] = "expected@example.test";
         try
         {
             var connection = new DevelopmentGraphConnection(configuration, environment, ClientFactory());
@@ -45,7 +42,6 @@ public class GraphCalendarProbeTests
         var environment = new TestEnvironment("Development") { ContentRootPath = root };
         var configuration = Configuration();
         configuration["Graph:RedirectUri"] = "http://localhost:5173/api/development-graph/callback";
-        configuration["Graph:Username"] = null;
         try
         {
             var connection = new DevelopmentGraphConnection(configuration, environment, ClientFactory());
@@ -83,26 +79,14 @@ public class GraphCalendarProbeTests
     [Theory]
     [InlineData("Graph:RedirectUri")]
     [InlineData("Azure:ClientSecret")]
-    public async Task Missing_required_configuration_stops_before_authentication(string missing)
+    public void Missing_required_configuration_stops_before_authentication(string missing)
     {
         var configuration = Configuration();
         configuration[missing] = null;
-        using var output = new StringWriter();
-        var result = await GraphCalendarProbe.RunAsync(configuration, new TestEnvironment("Development"), output, ClientFactory());
-        result.Should().Be(1);
-        output.ToString().Should().Contain($"Configure {missing.Replace(":", "__")}").And.NotContain("secret-value");
-    }
-
-    [Theory]
-    [InlineData("Production")]
-    [InlineData("Staging")]
-    public async Task Probe_is_unavailable_outside_development(string environment)
-    {
-        using var output = new StringWriter();
-        var result = await GraphCalendarProbe.RunAsync(Configuration(), new TestEnvironment(environment), output, ClientFactory());
-
-        result.Should().Be(1);
-        output.ToString().Should().Contain("only in Development");
+        var read = () => GraphProbeSettings.Read(configuration);
+        read.Should().Throw<GraphProbeConfigurationException>()
+            .WithMessage($"*Configure {missing.Replace(":", "__")}*")
+            .Which.Message.Should().NotContain("secret-value");
     }
 
     [Fact]
@@ -138,7 +122,7 @@ public class GraphCalendarProbeTests
     [InlineData("User.ReadWrite")]
     [InlineData("Calendars.Read.Shared Mail.Read")]
     [InlineData("https://other.example/Calendars.Read")]
-    public void Probe_rejects_unrelated_or_shared_write_scopes(string scopes)
+    public void Configuration_rejects_unrelated_or_shared_write_scopes(string scopes)
     {
         var configuration = Configuration();
         configuration["Graph:Scopes"] = scopes;
@@ -146,31 +130,6 @@ public class GraphCalendarProbeTests
         var action = () => GraphProbeSettings.Read(configuration);
 
         action.Should().Throw<GraphProbeConfigurationException>();
-    }
-
-    [Theory]
-    [InlineData("not-an-email")]
-    [InlineData(null)]
-    public async Task Missing_or_invalid_calendar_owner_does_not_report_success(string? ownerEmail)
-    {
-        using var handler = new GraphHandler(HttpStatusCode.OK, ownerEmail);
-        using var http = new HttpClient(handler);
-        using var output = new StringWriter();
-        (await GraphCalendarProbe.CheckCalendarAsync(http, "fake-access-token", output)).Should().Be(1);
-        handler.Paths.Should().Equal("/v1.0/me/calendar");
-        output.ToString().Should().Contain("valid calendar owner").And.NotContain("Calendar access succeeded");
-    }
-
-    [Theory]
-    [InlineData("different@example.edu")]
-    [InlineData("CALENDAR@EXAMPLE.EDU")]
-    public async Task Reports_the_signed_in_accounts_actual_calendar_owner(string ownerEmail)
-    {
-        using var handler = new GraphHandler(HttpStatusCode.OK, ownerEmail);
-        using var http = new HttpClient(handler);
-        using var output = new StringWriter();
-        (await GraphCalendarProbe.CheckCalendarAsync(http, "fake-access-token", output)).Should().Be(0);
-        output.ToString().Should().Contain(ownerEmail);
     }
 
     [Theory]
@@ -186,69 +145,16 @@ public class GraphCalendarProbeTests
         action.Should().Throw<GraphProbeConfigurationException>();
     }
 
-    [Fact]
-    public async Task Reads_only_the_signed_in_accounts_default_calendar_using_get()
-    {
-        using var handler = new GraphHandler(HttpStatusCode.OK);
-        using var http = new HttpClient(handler);
-        using var output = new StringWriter();
-
-        var result = await GraphCalendarProbe.CheckCalendarAsync(http, "fake-access-token", output);
-
-        result.Should().Be(0);
-        handler.Paths.Should().Equal("/v1.0/me/calendar");
-        output.ToString().Should().Contain("caes-dev-calendar@ucdavis.edu").And.Contain("Calendar access succeeded");
-        output.ToString().Should().NotContain("fake-access-token");
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, "Token rejected")]
-    [InlineData(HttpStatusCode.Forbidden, "Exchange calendar access")]
-    [InlineData(HttpStatusCode.NotFound, "mailbox provisioning")]
-    [InlineData(HttpStatusCode.TooManyRequests, "throttled")]
-    [InlineData(HttpStatusCode.InternalServerError, "service availability")]
-    public async Task Calendar_failure_is_reported_without_echoing_sensitive_response_content(HttpStatusCode status, string guidance)
-    {
-        using var handler = new GraphHandler(status);
-        using var http = new HttpClient(handler);
-        using var output = new StringWriter();
-
-        var result = await GraphCalendarProbe.CheckCalendarAsync(http, "fake-access-token", output);
-
-        result.Should().Be(1);
-        output.ToString().Should().Contain(guidance).And.NotContain("secret-response").And.NotContain("fake-access-token");
-    }
-
     private static IGraphClientFactory ClientFactory() => new GraphClientFactory();
 
     private static IConfigurationRoot Configuration() => new ConfigurationBuilder().AddInMemoryCollection(
         new Dictionary<string, string?>
         {
-            ["Graph:RedirectUri"] = "http://localhost:5000/auth/callback",
+            ["Graph:RedirectUri"] = "http://localhost:5173/api/development-graph/callback",
             ["Azure:TenantId"] = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
             ["Azure:ClientId"] = "aaaaaaaa-1111-2222-3333-444444444444",
             ["Azure:ClientSecret"] = "secret-value",
         }).Build();
-
-    private sealed class GraphHandler(HttpStatusCode calendarStatus,
-        string? ownerEmail = "caes-dev-calendar@ucdavis.edu") : HttpMessageHandler
-    {
-        public List<string> Paths { get; } = [];
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            request.Method.Should().Be(HttpMethod.Get);
-            request.RequestUri!.Host.Should().Be("graph.microsoft.com");
-            request.Headers.Authorization!.Scheme.Should().Be("Bearer");
-            request.Headers.Authorization.Parameter.Should().Be("fake-access-token");
-            Paths.Add(request.RequestUri.AbsolutePath);
-            request.RequestUri.AbsolutePath.Should().Be("/v1.0/me/calendar");
-            var status = calendarStatus;
-            var body = status != HttpStatusCode.OK ? "secret-response" :
-                System.Text.Json.JsonSerializer.Serialize(new { id = "calendar-id", name = "Calendar", owner = new { address = ownerEmail } });
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
-        }
-    }
 
     private sealed class TestEnvironment(string name) : IHostEnvironment
     {

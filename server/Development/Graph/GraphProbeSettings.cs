@@ -1,9 +1,9 @@
 namespace Server.Development.Graph;
 
 public sealed record GraphProbeSettings(
-    string TenantId, string ClientId, string[] Scopes, string? Username, string ClientSecret, Uri RedirectUri)
+    string TenantId, string ClientId, string[] Scopes, string ClientSecret, Uri RedirectUri)
 {
-    public override string ToString() => "Graph probe settings (credentials redacted)";
+    public override string ToString() => "Graph settings (credentials redacted)";
 
     public static GraphProbeSettings Read(IConfiguration configuration, bool hosted = false)
     {
@@ -21,7 +21,7 @@ public sealed record GraphProbeSettings(
         {
             throw new GraphProbeConfigurationException(
                 hosted ? "Configure Graph__RedirectUri with the approved public HTTPS calendar callback, registered exactly as a Web redirect URI in Entra."
-                : "Configure Graph__RedirectUri with an approved localhost HTTP callback, such as http://localhost:5000/auth/callback, registered exactly as a Web redirect URI in Entra. No default is assumed.");
+                : "Configure Graph__RedirectUri with an approved localhost HTTP callback, such as http://localhost:5173/api/development-graph/callback, registered exactly as a Web redirect URI in Entra. No default is assumed.");
         }
 
         // Reuse the application's existing Azure registration and credential.
@@ -47,7 +47,7 @@ public sealed record GraphProbeSettings(
 
         // MSAL adds its reserved identity/refresh scopes itself.
         string[] scopes = ["https://graph.microsoft.com/Calendars.ReadWrite"];
-        return new(tenant.ToString(), client.ToString(), scopes, configuration["Graph:Username"]?.Trim(), secret, redirectUri);
+        return new(tenant.ToString(), client.ToString(), scopes, secret, redirectUri);
     }
 }
 

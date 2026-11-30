@@ -19,7 +19,6 @@ Register the callback as **Web**, not SPA or Mobile/Desktop:
 
 - Local UI: `http://localhost:5173/api/development-graph/callback`.
 - Hosted: `https://<approved-booking-host>/api/development-graph/callback`.
-- Optional standalone CLI: `http://localhost:5000/auth/callback`.
 
 `Graph__RedirectUri` must match the registered URI exactly. Local UI requests use
 Vite's existing `/api` proxy. Hosted callbacks require public HTTPS. No callback URI
@@ -54,17 +53,6 @@ Key Vault.
 Start normally with `npm start`, sign into Booking as an active site administrator,
 stop emulating, and open `/admin`. The development panel also allows a read-only
 connectivity check and an explicit test-meeting write.
-
-The optional CLI remains Development-only and uses the same local cache:
-
-```sh
-cd server
-ASPNETCORE_ENVIRONMENT=Development Graph__RedirectUri=http://localhost:5000/auth/callback dotnet run --no-launch-profile -- --graph-calendar-test
-```
-
-The CLI callback requires its own registered Web URI and an available port. Run
-one local cache writer at a time; stop the backend before running the CLI probe.
-The Docker sandbox does not inherit your host Azure CLI credentials.
 
 ## Key Vault credentials and future federation
 
@@ -221,8 +209,8 @@ npm test -- --run src/test/developmentCalendar.test.tsx
 npm run build
 ```
 
-Tests use synthetic credentials and fake token/vault/Graph responses, plus local
-HTTP callback hosts. They cover staged activation, failed/canceled reconnects,
+Tests use synthetic credentials and fake token/vault/Graph responses. They cover
+staged activation, failed/canceled reconnects,
 refresh persistence, unchanged-cache reads, restart recovery, legacy local caches,
 invalid and cross-environment data, size limits, access guards, and safe errors.
 They do not establish live vault permissions, real consent/MFA, token revocation,

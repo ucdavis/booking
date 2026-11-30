@@ -28,18 +28,6 @@ try
         .AddEnvFile($".env.{builder.Environment.EnvironmentName}", optional: true) // env-specific secrets
         .AddEnvironmentVariables(); // OS env vars override everything
 
-    // Explicit local probe: exit before web authentication, database initialization, or hosting.
-    if (args.Contains("--graph-calendar-test", StringComparer.Ordinal))
-    {
-        var probeBuilder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
-        probeBuilder.Services.AddSingleton<Server.Development.Graph.IGraphClientFactory, Server.Development.Graph.GraphClientFactory>();
-        using var probeHost = probeBuilder.Build();
-        Environment.ExitCode = await Server.Development.Graph.GraphCalendarProbe.RunAsync(
-            builder.Configuration, builder.Environment, Console.Out,
-            probeHost.Services.GetRequiredService<Server.Development.Graph.IGraphClientFactory>());
-        return;
-    }
-
     // setup logging and telemetry
     TelemetryHelper.ConfigureLogging(builder.Logging);
     // Hosting access logs include query strings. The Graph callback contains a code.
