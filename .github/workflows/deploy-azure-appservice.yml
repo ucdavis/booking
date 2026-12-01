@@ -218,6 +218,7 @@ jobs:
           AUTH_DOMAIN: ${{ vars.AUTH_DOMAIN }}
           AUTH_INSTANCE: ${{ vars.AUTH_INSTANCE || 'https://login.microsoftonline.com/' }}
           AUTH_TENANT_ID: ${{ vars.AUTH_TENANT_ID }}
+          GRAPH__REDIRECT_URI: ${{ vars.GRAPH__REDIRECT_URI }}
           NOTIFICATION_BASE_URL: ${{ vars.NOTIFICATION_BASE_URL }}
           NOTIFICATION_DEFAULT_APP_NAME: ${{ vars.NOTIFICATION_DEFAULT_APP_NAME }}
           NOTIFICATION_DEFAULT_BUTTON_TEXT: ${{ vars.NOTIFICATION_DEFAULT_BUTTON_TEXT }}
@@ -284,6 +285,7 @@ jobs:
           add_setting "Auth__Domain" "$AUTH_DOMAIN"
           add_setting "Auth__Instance" "$AUTH_INSTANCE"
           add_setting "Auth__TenantId" "$AUTH_TENANT_ID"
+          add_setting "Graph__RedirectUri" "$GRAPH__REDIRECT_URI"
           add_setting "Notification__BaseUrl" "$NOTIFICATION_BASE_URL"
           add_setting "Notification__DefaultAppName" "$NOTIFICATION_DEFAULT_APP_NAME"
           add_setting "Notification__DefaultButtonText" "$NOTIFICATION_DEFAULT_BUTTON_TEXT"

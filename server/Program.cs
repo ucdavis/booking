@@ -74,7 +74,7 @@ try
     builder.Services.AddScoped<TeamResourceService>();
     builder.Services.AddRosettaClientWithFactory(options => builder.Configuration.GetSection("RosettaClient").Bind(options));
     builder.Services.AddScoped<IRosettaService, RosettaService>();
-    builder.Services.AddSecretsService(builder.Configuration);
+    builder.Services.AddSecretsService(builder.Configuration, hosted: !builder.Environment.IsDevelopment());
     builder.Services.AddPaymentsService(builder.Configuration);
     builder.Services.AddAggieEnterpriseService(builder.Configuration);
     // add auth policies here

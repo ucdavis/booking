@@ -151,14 +151,15 @@ public class GraphTokenCacheTests
     }
 
     [Fact]
-    public async Task Hosted_connections_reuse_existing_azure_credentials_and_store_only_tokens_in_vault()
+    public async Task Hosted_connections_use_graph_credentials_and_store_only_tokens_in_vault()
     {
         var fixture = new Fixture();
-        fixture.Configuration["Azure:ClientSecret"] = "existing-deployed-secret";
+        var credentialSecrets = new GraphSecretStub { Value = "existing-deployed-secret" };
         var settings = GraphProbeSettings.Read(fixture.Configuration, hosted: true);
-        var client = await new GraphClientFactory().CreateAsync(settings, default);
+        var client = await new GraphClientFactory(credentialSecrets).CreateAsync(settings, default);
         client.AppConfig.ClientSecret.Should().Be("existing-deployed-secret");
-        fixture.Secrets.Reads.Should().Be(0, "application credentials come from configuration");
+        credentialSecrets.Reads.Should().ContainSingle().Which.Name.Should().Be(GraphClientFactory.ClientSecretName);
+        fixture.Secrets.Reads.Should().Be(0, "the credential and token cache are separate secrets");
 
         await fixture.ConnectAsync();
         fixture.Secrets.Writes.Should().Be(1, "the verified token cache still belongs in Key Vault");
@@ -332,9 +333,8 @@ public class GraphTokenCacheTests
         public Verification Access { get; }
         public IConfigurationRoot Configuration { get; } = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Azure:TenantId"] = "11111111-1111-1111-1111-111111111111",
-            ["Azure:ClientId"] = "22222222-2222-2222-2222-222222222222",
-            ["Azure:ClientSecret"] = "synthetic-client-secret",
+            ["Auth:TenantId"] = "11111111-1111-1111-1111-111111111111",
+            ["Auth:ClientId"] = "22222222-2222-2222-2222-222222222222",
             ["Graph:RedirectUri"] = "https://booking.example.edu/api/development-graph/callback",
         }).Build();
         public TestEnvironment Environment { get; } = new("test");

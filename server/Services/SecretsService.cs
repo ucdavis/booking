@@ -40,10 +40,15 @@ public sealed class SecretsService : ISecretsService
 
 public static class SecretsServiceCollectionExtensions
 {
-    public static IServiceCollection AddSecretsService(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddSecretsService(this IServiceCollection services, IConfiguration configuration,
+        bool hosted = false)
     {
+        // Vault access is independent of the calendar's application credentials.
+        services.AddSingleton<TokenCredential>(_ => hosted
+            ? new ManagedIdentityCredential()
+            : new DefaultAzureCredential());
         // Defer configuration validation and client creation until secrets are needed.
-        services.AddSingleton<SecretClient>(_ =>
+        services.AddSingleton<SecretClient>(provider =>
         {
             var vaultUrl = configuration["Azure:KeyVaultUrl"];
             if (!Uri.TryCreate(vaultUrl, UriKind.Absolute, out var vaultUri) || vaultUri.Scheme != Uri.UriSchemeHttps)
@@ -51,27 +56,7 @@ public static class SecretsServiceCollectionExtensions
                 throw new InvalidOperationException("Configure Azure:KeyVaultUrl with an HTTPS Key Vault URL before using the secrets service.");
             }
 
-            var tenantId = configuration["Azure:TenantId"];
-            var clientId = configuration["Azure:ClientId"];
-            var clientSecret = configuration["Azure:ClientSecret"];
-
-            TokenCredential credential;
-            if (tenantId != null || clientId != null || clientSecret != null)
-            {
-                if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(clientId) ||
-                    string.IsNullOrWhiteSpace(clientSecret))
-                {
-                    throw new InvalidOperationException("Configure Azure:TenantId, Azure:ClientId, and Azure:ClientSecret together, or omit all three to use DefaultAzureCredential.");
-                }
-
-                credential = new ClientSecretCredential(tenantId, clientId, clientSecret);
-            }
-            else
-            {
-                credential = new DefaultAzureCredential();
-            }
-
-            return new SecretClient(vaultUri, credential);
+            return new SecretClient(vaultUri, provider.GetRequiredService<TokenCredential>());
         });
         services.AddSingleton<ISecretsService>(provider => new SecretsService(() => provider.GetRequiredService<SecretClient>()));
         return services;

@@ -47,6 +47,13 @@
       "description": "Environment portion of the Aggie Enterprise OAuth scope."
     },
     {
+      "githubName": "GRAPH__REDIRECT_URI",
+      "appServiceName": "Graph__RedirectUri",
+      "classification": "variable",
+      "valueType": "string",
+      "description": "Public HTTPS calendar callback URI registered as a Web redirect in Entra."
+    },
+    {
       "githubName": "PAYMENTS_BASE_URL",
       "appServiceName": "Payments__BaseUrl",
       "classification": "variable",
