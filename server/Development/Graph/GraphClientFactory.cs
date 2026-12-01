@@ -1,4 +1,5 @@
 using Microsoft.Identity.Client;
+using Server.Services;
 
 namespace Server.Development.Graph;
 
@@ -9,20 +10,34 @@ public interface IGraphClientFactory
 }
 
 /// <summary>Secret-based authentication today; replace this registration for future federated assertions.</summary>
-public sealed class GraphClientFactory : IGraphClientFactory
+public sealed class GraphClientFactory(ISecretsService secrets) : IGraphClientFactory
 {
-    public Task<IConfidentialClientApplication> CreateAsync(
+    public const string ClientSecretName = "azure-client-secret";
+
+    public async Task<IConfidentialClientApplication> CreateAsync(
         GraphProbeSettings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var secret = settings.ClientSecret;
-        if (string.IsNullOrWhiteSpace(secret))
-            throw new GraphProbeConfigurationException("Azure__ClientSecret is empty. Configure a nonempty secret value before connecting the calendar.");
+        string secret;
+        try
+        {
+            // Read the latest version for each operation so rotation needs no app deployment.
+            secret = await secrets.GetSecretAsync(ClientSecretName, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception)
+        {
+            throw new GraphProbeConfigurationException(
+                "Could not read azure-client-secret from Key Vault. Check Azure__KeyVaultUrl, the secret's existence, and vault permissions.");
+        }
 
-        return Task.FromResult(ConfidentialClientApplicationBuilder.Create(settings.ClientId)
+        if (string.IsNullOrWhiteSpace(secret))
+            throw new GraphProbeConfigurationException("Store a nonempty Entra client secret value in Key Vault as azure-client-secret before connecting the calendar.");
+
+        return ConfidentialClientApplicationBuilder.Create(settings.ClientId)
             .WithClientSecret(secret)
             .WithRedirectUri(settings.RedirectUri.AbsoluteUri)
             .WithAuthority($"https://login.microsoftonline.com/{settings.TenantId}")
-            .Build());
+            .Build();
     }
 }

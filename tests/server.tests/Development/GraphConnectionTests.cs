@@ -78,7 +78,6 @@ public class GraphConnectionTests
 
     [Theory]
     [InlineData("Graph:RedirectUri")]
-    [InlineData("Azure:ClientSecret")]
     public void Missing_required_configuration_stops_before_authentication(string missing)
     {
         var configuration = Configuration();
@@ -90,11 +89,10 @@ public class GraphConnectionTests
     }
 
     [Fact]
-    public void Existing_azure_configuration_is_supported_for_confidential_authentication()
+    public void Graph_configuration_is_supported_for_confidential_authentication()
     {
         var settings = GraphProbeSettings.Read(Configuration());
 
-        settings.ClientSecret.Should().Be("secret-value");
         settings.ToString().Should().NotContain("secret-value");
         settings.Scopes.Should().BeEquivalentTo(
             "https://graph.microsoft.com/Calendars.ReadWrite");
@@ -133,8 +131,8 @@ public class GraphConnectionTests
     }
 
     [Theory]
-    [InlineData("Azure:TenantId", "not-a-tenant")]
-    [InlineData("Azure:ClientId", "")]
+    [InlineData("Auth:TenantId", "not-a-tenant")]
+    [InlineData("Auth:ClientId", "")]
     public void Invalid_required_settings_fail_locally(string key, string value)
     {
         var configuration = Configuration();
@@ -145,15 +143,14 @@ public class GraphConnectionTests
         action.Should().Throw<GraphProbeConfigurationException>();
     }
 
-    private static IGraphClientFactory ClientFactory() => new GraphClientFactory();
+    private static IGraphClientFactory ClientFactory() => new GraphClientFactory(new GraphSecretStub());
 
     private static IConfigurationRoot Configuration() => new ConfigurationBuilder().AddInMemoryCollection(
         new Dictionary<string, string?>
         {
             ["Graph:RedirectUri"] = "http://localhost:5173/api/development-graph/callback",
-            ["Azure:TenantId"] = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-            ["Azure:ClientId"] = "aaaaaaaa-1111-2222-3333-444444444444",
-            ["Azure:ClientSecret"] = "secret-value",
+            ["Auth:TenantId"] = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            ["Auth:ClientId"] = "aaaaaaaa-1111-2222-3333-444444444444",
         }).Build();
 
     private sealed class TestEnvironment(string name) : IHostEnvironment

@@ -56,18 +56,25 @@ The existing environment vault holds the delegated calendar's MSAL cache under
 the fixed secret name `graph-calendar-token-cache`. The application creates it
 after verified Microsoft sign-in; Bicep never handles cached token values.
 
-Calendar authentication reuses the existing `Azure__TenantId`, `Azure__ClientId`,
-and `Azure__ClientSecret` App Service settings. Configure `Graph__RedirectUri` in
-App Service for the approved calendar callback. There are no additional Graph
-parameters in `main.bicep`, `compute.bicep`, or the local deploy wrapper, and no
-separate application-secret entry in Key Vault is required. Preserve or reapply
-these runtime settings through your existing configuration process after
-infrastructure deployments that replace App Service settings.
+Calendar authentication reads the latest `azure-client-secret` directly from
+the environment vault through the existing secrets service. An operator stores
+the Entra application's client secret **Value** there. No client secret or Key
+Vault reference is passed through GitHub or App Service settings.
 
-The existing secrets service uses the configured Azure service principal to
-access Key Vault. That identity needs secret read/write access to the environment
-vault; the template's grant to the App Service managed identity alone is not
-sufficient for service-principal authentication.
+Set `GRAPH__REDIRECT_URI` to the registered calendar callback. Calendar IDs use
+the existing Booking login settings (`AUTH_TENANT_ID` and `AUTH_CLIENT_ID`).
+There are no separate Graph ID overrides.
+**CI/CD**, **Configure Azure**, and the local deploy wrapper apply these runtime
+settings. No new Bicep parameters are required. To rotate the credential, save the
+replacement Entra secret value as a new version of `azure-client-secret`.
+The next calendar operation reads it without deployment or restart.
+
+The secrets service always uses managed identity in hosted environments, independently
+of the calendar credentials. Payments keys, the calendar credential, and calendar
+tokens use this same vault identity; the calendar app registration does not need
+vault permissions. Local Development uses `DefaultAzureCredential` with the
+developer's Azure CLI login and also reads the calendar credential from the test
+vault. The local token cache remains file-based.
 
 Test meetings with email invitations are allowed in the `Development` and `test`
 backend environments. They are hidden and blocked in `prod`; calendar connection

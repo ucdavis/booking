@@ -30,69 +30,102 @@ callback preserves the original Booking session and correlation cookie.
 are rejected. The implementation discovers `/me/calendar` for the account that signs in. No
 calendar-email setting is required, and another user's shared calendar is not selected.
 
-## Local configuration
+## Calendar configuration
 
-Reuse the application's existing Azure registration and credentials. Graph reads
-`Azure__TenantId`, `Azure__ClientId`, and `Azure__ClientSecret` directly; there are
-no separate Graph credential overrides or application-secret vault references.
-The same registration must have the delegated calendar permission and approved
-calendar callback from the prerequisites above.
+Calendar authentication and Key Vault access use different identities. The calendar
+uses Booking's existing login registration: `Auth__TenantId` and `Auth__ClientId`
+supply its IDs. There are no separate Graph ID overrides. That registration must
+have the delegated calendar permission and approved callback from the prerequisites
+above. The deployment identity's `AZURE_CLIENT_ID` is unrelated.
+
+The application reads the calendar client secret directly from the environment's
+Key Vault under the fixed name `azure-client-secret`. An operator stores the
+Entra credential's **Value**, not its Secret ID, under that name. The credential
+must belong to the registration selected by the calendar client and tenant IDs.
+There is no client-secret environment variable, configurable secret-name setting,
+or App Service Key Vault reference.
 
 | Setting | Value |
 | --- | --- |
-| `Azure__TenantId` | Existing application tenant GUID |
-| `Azure__ClientId` | Existing application client GUID |
-| `Azure__ClientSecret` | Existing application secret value |
+| `Azure__KeyVaultUrl` | Environment vault URL; supplied by Bicep in hosted environments |
 | `Graph__RedirectUri` | Registered calendar callback URI |
+| `Auth__TenantId` | Existing Booking login tenant GUID |
+| `Auth__ClientId` | Existing Booking login client GUID |
 
-The calendar callback is separate from Booking login's `/signin-oidc` callback.
-Configure it through the existing private configuration mechanism. OS environment
-variables take precedence. Local token persistence uses files and does not contact
-Key Vault.
+Calendar authentication reuses Booking’s existing login tenant and client IDs and reads the application client secret directly from Key Vault. Configuration validation reports
+all invalid or missing calendar IDs, callback, and scopes together before trying
+to access the vault. Vault access failures then produce safe configuration guidance.
 
-Start normally with `npm start`, sign into Booking as an active site administrator,
-stop emulating, and open `/admin`. The development panel also allows a read-only
-connectivity check and an explicit test-meeting write.
+## Hosted setup and rotation
 
-## Key Vault credentials and future federation
+1. Store the Entra client secret value in the environment vault as
+   `azure-client-secret`.
+2. Set the GitHub Environment variable `GRAPH__REDIRECT_URI` to the registered
+   calendar callback. For test, use
+   `https://booking-test.ucdavis.edu/api/development-graph/callback`, registered
+   exactly as a Web redirect URI in Entra.
+3. Keep the existing `AUTH_TENANT_ID` and `AUTH_CLIENT_ID` variables for the Booking
+   login registration. The calendar uses these same IDs; no additional ID
+   variables are required.
+4. Deploy the updated application and runtime settings. Verify the connection in
+   `/admin` before creating a test meeting.
 
-Hosted connections reuse `Azure__TenantId`, `Azure__ClientId`, and
-`Azure__ClientSecret` already configured in Azure App Service. The application
-reads those settings at runtime; no separate Graph tenant/client settings or
-client-secret entry in Key Vault are needed. Set `Graph__RedirectUri` to the
-registered calendar callback for that environment.
+Both **CI/CD** and **Configure Azure** apply nonempty runtime variable values to
+App Service. The local deploy wrapper accepts the same variable names. Changing a
+GitHub variable alone does not apply it; run a deployment workflow. Calendar
+settings remain optional for deployments that do not use the calendar. No client
+secret or reference needs to be added to GitHub. If previously configured, remove
+the obsolete `GRAPH__CLIENT_SECRET_REFERENCE` GitHub variable and the
+`Graph__ClientSecret` App Service setting; neither is read by the new code.
 
-Only the mutable token cache needs a Key Vault secret. The application always uses
-the fixed name `graph-calendar-token-cache` and creates it after verified Microsoft
-sign-in. Neither the name nor the token contents need deployment parameters. The
-application credential is not included in the cache secret.
+Bicep already provisions the environment vault, the App Service system-assigned
+managed identity, vault URL, and the identity's **Key Vault Secrets Officer** grant.
+No additional Bicep parameters or role grants for the calendar registration are
+needed. The application retrieves the credential through the same secrets service
+used by Payments. There is no credential-value cache in the Graph client factory:
+it requests the latest vault version each time it creates a Microsoft client.
 
-`Azure__KeyVaultUrl` selects the environment vault and is supplied by the existing
-Bicep template. Because the Azure credential trio is configured, the existing
-secrets service uses that service principal for vault access. It must have secret
-read/write access to the environment vault; granting access only to the App
-Service's managed identity does not authorize that service principal. The existing
-secrets service remains unchanged.
+To rotate, create a replacement credential in Entra and save its value as a new
+version of `azure-client-secret`. The next calendar operation reads that value;
+no GitHub update, App Service reference refresh, app restart, or deployment is
+required. An operation already in progress may still use the earlier value. Verify
+calendar access before revoking the old credential. Key Vault does not create or
+renew the Entra credential itself. Vault failure stops the operation; no old
+credential or environment-variable fallback is used.
+
+## Local development
+
+Local calendar operations also read `azure-client-secret` from Key Vault.
+Configure the test vault URL through your private configuration mechanism and
+sign in with `az login`. Your user or developer security group needs vault secret
+read access. No shared client secret needs to be kept in a local configuration
+file. The Docker sandbox does not inherit your host's Azure CLI login; use the
+backend running on your host when connecting to the real test vault.
+
+Set `Graph__RedirectUri` to the approved localhost callback. OS environment
+variables take precedence. Start normally with `npm start`, sign into Booking as
+an active site administrator, stop emulating, and open `/admin`. Local token
+persistence uses files; only the application credential is retrieved from Key Vault.
+
+## Key Vault access and token cache
+
+Vault access is independent of calendar credentials. Hosted environments use
+`ManagedIdentityCredential`; local Development uses `DefaultAzureCredential`,
+including the developer's Azure CLI login. The secrets service ignores both the
+legacy `Azure__*` credential trio and `Graph__*` application credentials. Payments
+keys and calendar secrets therefore continue using the App Service identity when
+calendar credentials are added or rotated. The calendar app registration does not
+need Key Vault access.
+
+The mutable token cache uses the fixed secret name `graph-calendar-token-cache`,
+created by the application after verified Microsoft sign-in. No placeholder cache
+secret or cached token values need to be deployed. The app registration's secret
+and the mutable token cache are separate vault secrets with separate purposes.
+The application credential is never saved in the token cache.
 
 Federated application credentials remain a future replacement for
-`IGraphClientFactory`. Federation does not by itself remove delegated calendar
-consent, refresh tokens, or reconnect requirements. Deployment OIDC federation is
-separate from runtime Graph authentication.
-
-## Hosted deployment through Bicep
-
-The existing template creates environment-specific vaults, grants the App Service
-identity **Key Vault Secrets Officer** (read/write), and sets the vault URI. Graph
-uses the existing Azure service-principal credentials as described above; ensure
-that identity also has vault access. No additional Graph parameters are added to
-`main.bicep`, `compute.bicep`, or `deploy.sh`. They do not provision a client-secret
-entry, the token-cache secret, or token values for calendar authentication.
-
-Maintain the existing `Azure__TenantId`, `Azure__ClientId`, and `Azure__ClientSecret`
-settings in App Service, and configure `Graph__RedirectUri` there for the approved
-public HTTPS callback. Infrastructure deployments replace the settings managed by
-their templates; preserve or reapply these runtime settings through your existing
-configuration process when deploying infrastructure.
+`IGraphClientFactory`. Deployment OIDC federation is separate from runtime calendar
+authentication and does not remove delegated consent or reconnect requirements.
 
 The connection interface is available to site administrators in all environments;
 no enablement flag is required. Missing credentials, callback configuration, or

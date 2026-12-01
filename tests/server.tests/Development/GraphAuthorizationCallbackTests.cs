@@ -46,7 +46,6 @@ public class GraphAuthorizationCallbackTests
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Azure:ClientSecret"] = "fake-secret",
             ["Graph:RedirectUri"] = redirect,
         }).Build();
         var action = () => GraphProbeSettings.Read(configuration);

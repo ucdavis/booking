@@ -204,13 +204,16 @@ mode, with no additional feature flag.
 
 ### Key Vault secrets
 
-Graph reuses the existing `Azure__TenantId`, `Azure__ClientId`, and
-`Azure__ClientSecret` settings. Its hosted MSAL cache is saved in the fixed Key Vault
-secret `graph-calendar-token-cache`, created by the app after verified sign-in.
-There are no separate Graph credential overrides or credential-secret references.
-Configure `Graph__RedirectUri` for the separate calendar callback. Local development
-uses file caching; see
-[Graph credential setup](docs/GRAPH-DEVELOPMENT.md#key-vault-credentials-and-future-federation).
+Graph reads its client secret directly from the environment Key Vault under the
+fixed name `azure-client-secret`, including in local Development. Calendar IDs
+use Booking's existing `Auth__TenantId` and `Auth__ClientId`. There are no separate
+Graph ID overrides. Set the GitHub Environment variable
+`GRAPH__REDIRECT_URI`; deployment maps it to `Graph__RedirectUri`. No client secret
+or vault reference is passed through GitHub. Each calendar operation reads the
+latest credential, so rotation needs no app deployment or restart. The hosted MSAL
+cache is saved separately in `graph-calendar-token-cache`, created by the app after
+verified sign-in; local Development keeps the token cache in files. See
+[Graph credential setup](docs/GRAPH-DEVELOPMENT.md#hosted-setup-and-rotation).
 
 `ISecretsService` provides asynchronous reads and writes by secret name. Configure
 `Azure__KeyVaultUrl` when the service is needed. Azure deployment creates a vault in
@@ -227,7 +230,8 @@ Azure__KeyVaultUrl="https://<test-vault-name>.vault.azure.net/"
 An operator must grant your user or developer security group **Key Vault Secrets Officer**
 on the test vault for reads and writes. See [local development access](infrastructure/azure/README.md#local-development-access)
 for setup. The service uses `DefaultAzureCredential` to authenticate with your Azure CLI
-login locally and managed identity in Azure.
+login locally. Hosted environments explicitly use `ManagedIdentityCredential`.
+Calendar credentials and legacy `Azure__*` credentials do not change vault authentication.
 
 Local sign-in and unrelated features, including the Docker sandbox, can run without
 Key Vault settings because the client is created on demand. The sandbox does not inherit
