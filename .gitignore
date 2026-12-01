@@ -25,6 +25,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+server/.graph-token-cache/
 
 # Build results
 [Dd]ebug/

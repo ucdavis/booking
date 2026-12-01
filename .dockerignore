@@ -8,6 +8,7 @@
 **/*.user
 **/*.pfx
 **/*.pem
+**/.graph-token-cache
 .aspnet
 .vs
 .idea

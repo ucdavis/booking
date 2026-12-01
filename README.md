@@ -194,7 +194,23 @@ Restart the backend and sign in again. In the `Development` environment, a match
 
 For local sandbox users, the IAM IDs are `sandbox-10001` (Sample User) and `sandbox-10002` (Basic User). This setting updates the database admin flag; the template's fixed `User` and `SampleRole` claims stay unchanged. The Docker sandbox excludes host `.env` files, so pass `DevelopmentData__AdminIamIds` to the app container's environment when using Docker.
 
+For local development and hosted calendar connections in Site administration,
+see [Graph authentication, token persistence, and calendar access](docs/GRAPH-DEVELOPMENT.md).
+An approved Web redirect URI and IT-authorized account are required before its first sign-in.
+Test meetings with email invitations are available to site administrators when the
+backend environment is named `Development` or `test`; they are hidden and blocked
+in `prod`. The UI follows the backend environment regardless of the frontend build
+mode, with no additional feature flag.
+
 ### Key Vault secrets
+
+Graph reuses the existing `Azure__TenantId`, `Azure__ClientId`, and
+`Azure__ClientSecret` settings. Its hosted MSAL cache is saved in the fixed Key Vault
+secret `graph-calendar-token-cache`, created by the app after verified sign-in.
+There are no separate Graph credential overrides or credential-secret references.
+Configure `Graph__RedirectUri` for the separate calendar callback. Local development
+uses file caching; see
+[Graph credential setup](docs/GRAPH-DEVELOPMENT.md#key-vault-credentials-and-future-federation).
 
 `ISecretsService` provides asynchronous reads and writes by secret name. Configure
 `Azure__KeyVaultUrl` when the service is needed. Azure deployment creates a vault in
