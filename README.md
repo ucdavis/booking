@@ -6,11 +6,11 @@ Booking is a UC Davis application built from [web-app-template](https://github.c
 
 - Repository: [ucdavis/booking](https://github.com/ucdavis/booking).
 - Local development uses a dedicated `booking_devcontainer` SQL container on `127.0.0.1:14335`, with database `Booking`.
-- To run before Entra is configured, copy `server/.env.example` to `server/.env` and set `Auth__UseLocal="true"`. Set `DevelopmentData__SeedOnStartup="true"` to load the sample weather records.
+- To run before Entra is configured, copy `server/.env.example` to `server/.env` and set `Auth__UseLocal="true"`.
 - Test targets `rg-booking-test` using `APP_NAME=booking` and the shared `DefaultPlan2` plan. Its public URL is https://booking-test.ucdavis.edu.
 - Production targets `rg-booking-prod` using `APP_NAME=booking` and the shared `Nibbler` plan. Its public URL is https://booking.ucdavis.edu.
 - Pushes and pull requests run validation. Automatic test deployment is enabled with `AZURE_TEST_READY=true`.
-- The starter's sample routes, weather schema, and notification examples remain as development references. Replace them as Booking's application features are implemented. Application roles still use the starter's sample policy in `UserService.cs`.
+- The starter's remaining sample routes and notification examples remain as development references. Replace them as Booking's application features are implemented. Application roles still use the starter's sample policy in `UserService.cs`.
 - GA4, SMTP, and external telemetry are not configured.
 
 See [the customization guide](README.customization.md) for the remaining setup steps.
@@ -37,9 +37,9 @@ docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml
 
 Use a distinct `SANDBOX_PROJECT` for every checkout and different app and inbox ports for sandboxes running concurrently. Keep these same values for every command that manages this sandbox, including in a new terminal. Compose rejects an unset or empty `SANDBOX_PROJECT`. See [multiple sandboxes](docs/SANDBOX.md#ports-and-multiple-sandboxes) for a second worktree example.
 
-Open [the sandbox](http://localhost:5280) and choose **Sign in as Sample User**. The image builds the current checkout's React app and .NET server. SQL Server starts first, then the app applies migrations and seeds ten weather records dated January 1–10, 2025. No host Node, .NET, `.env`, Entra registration, or SMTP account is needed. The first build needs internet access to download images and dependencies.
+Open [the sandbox](http://localhost:5280) and choose **Sign in as Basic User**, or use **Sign in as a person** with `sample@example.test` for the seeded requester. The image builds the current checkout's React app and .NET server. SQL Server starts first, then the app applies migrations. The startup seed creates a demo team, resources, and reservations. No host Node, .NET, `.env`, Entra registration, or SMTP account is needed. The first build needs internet access to download images and dependencies.
 
-The [local inbox](http://localhost:8025) captures mail from the Notification page. Use **Basic User** at [local sign-in](http://localhost:5280/login) to test the weather API's `403` response, or sign out there. Sample User and Basic User have fixed identities and claims. The **Sign in as a person** option accepts an exact email, IAM ID, or Kerberos ID, checking `Users` before Rosetta.
+The [local inbox](http://localhost:8025) captures mail from the Notification page. Use **Basic User** at [local sign-in](http://localhost:5280/login) to sign in, or sign out there. Sample User and Basic User have fixed identities and claims. The **Sign in as a person** option accepts an exact email, IAM ID, or Kerberos ID, checking `Users` before Rosetta.
 
 Restarting preserves database changes. To return to the original fixtures, remove this sandbox's containers and volumes, then start it again:
 
@@ -152,7 +152,29 @@ In development, the frontend runs from **http://localhost:5173** and proxies bac
 
 The backend requires a SQL Server connection string.
 
-Startup always applies migrations. Sample weather data is inserted only when `DevelopmentData__SeedOnStartup=true`, and only if the weather table is empty. The Docker sandbox sets this flag. For ordinary development, opt in through `server/.env` when you want the sample records.
+Startup always applies migrations in every environment. Startup sample-data seeding requires `DevelopmentData__SeedOnStartup=true` and an environment of `Development` or `Test`. All other environments, including Production, skip sample seeding even if the flag is enabled. The Docker sandbox sets this flag.
+
+The booking fixtures contain:
+
+- **Users:** Sample User (`sandbox-10001`, `sample@example.test`, Kerberos `sample`) owns the reservations. Basic User (`sandbox-10002`, `basic@example.test`, Kerberos `basic`) has Admin and Approver memberships in **Demo Booking Team** (`demo-booking`). Neither is a site administrator. Existing user profiles and site-admin flags are preserved.
+- **Spaces:** Resnick Center (`demo-resnick`) and Robert Mondavi Institute (`demo-rmi`), using `America/Los_Angeles`. These are fictional development records, not official facility imports.
+- **Resources:** Room 1155, Teaching Lab 2215, its Bench A3, and Portable Projector. The lab is a nonreservable container; the bench needs manual approval, while the room and projector use automatic approval.
+- **Configurations:** One published configuration per resource, with a required purpose field, weekday opening hours of 8 a.m.–6 p.m., no billing rates, and public floor/feature metadata in `DetailsJson.catalog`. Existing untouched seed configurations receive that metadata through a new published version; existing reservation snapshots keep their original version.
+- **Reservations:** Three single-occurrence series for Sample User: project planning in Room 1155 (approved, 10–11:30 a.m.), sample preparation on Bench A3 (pending, 9 a.m.–noon), and the graduate research symposium projector (approved, 1–3 p.m.). Each has an initial audit event. Billing is `skipped`; no invoices or payment credentials are created.
+
+Dates are Monday/Wednesday/Friday of a week starting at least seven days after the demo team's initial creation date, in the spaces' time zone. Reruns do not move existing dates, reset canceled bookings, or overwrite resource edits and published configurations. Stable IAM IDs, slugs, and submission keys prevent duplicate fixtures. Missing supporting records and team memberships are inserted; an existing reservation series is left intact even if its occurrences were deleted. All new records are saved in one database transaction. Concurrent startup seed attempts can encounter unique-key conflicts; run one seeding instance at a time.
+
+To opt in without editing configuration files, start the backend with `DevelopmentData__SeedOnStartup=true` and `ASPNETCORE_ENVIRONMENT=Development` (or `Test`). Local passwordless sign-in itself remains Development-only. Basic User is available on the local sign-in page; the requester can use **Sign in as a person** with `sample@example.test`. A full sandbox volume reset restores fresh fixture dates. Find Resources, resource details, the reservation home summaries, and My Reservations now read database-backed APIs. Online booking, cancellation, live availability, and the remaining inventory/building/room prototypes are separate follow-up work.
+
+The `RemoveWeatherForecasts` migration drops the legacy weather sample table and its rows. Startup applies pending migrations in every environment before considering sample seeding.
+
+
+The read APIs are:
+
+- `GET /api/catalog` and `GET /api/catalog/resources/{id}`: anonymous public catalog reads, limited to active spaces/resources with published configurations and a visible ancestor chain. Private roots hide all descendants. Responses explicitly select public display metadata and opening hours; they never return raw configuration JSON, billing settings, form answers, or other users' bookings.
+- `GET /api/reservations/mine`: authenticated reads filtered by the effective active user's IAM identity. Owners can still see their bookings for archived/private resources, but links to unavailable catalog resources are omitted. The frontend formats dates in each reservation's time zone and separates upcoming bookings from history. Personal query caches are keyed by effective identity.
+
+The existing layouts remain at `/temp`, `/temp/resources`, `/temp/resources/{id}`, and `/temp/reservations`; the last route now uses the authenticated layout. Availability labels are intentionally unverified, and availability-only filtering, booking submission, and cancellation controls remain disabled until the booking milestone. Missing records, empty lists, and failed requests have distinct states. No schema migration is needed for these read APIs or the display metadata.
 
 - Outside DevContainer, the default development connection points to the SQL Server container published on `localhost:14335`.
 - Inside DevContainer, `devcontainer.json` overrides `DB_CONNECTION` to use the internal Docker hostname `sql:1433`.

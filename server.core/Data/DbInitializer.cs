@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Server.Core.Data;
-using Server.Core.Domain;
 
 public interface IDbInitializer
 {
@@ -12,11 +12,13 @@ public class DbInitializer : IDbInitializer
 {
     private readonly AppDbContext _db;
     private readonly ILogger<DbInitializer> _logger;
+    private readonly IHostEnvironment _environment;
 
-    public DbInitializer(AppDbContext db, ILogger<DbInitializer> logger)
+    public DbInitializer(AppDbContext db, ILogger<DbInitializer> logger, IHostEnvironment environment)
     {
         _db = db;
         _logger = logger;
+        _environment = environment;
     }
 
     public async Task InitializeAsync(bool includeSampleData, CancellationToken cancellationToken = default)
@@ -25,43 +27,24 @@ public class DbInitializer : IDbInitializer
         await _db.Database.MigrateAsync(cancellationToken);
         _logger.LogInformation("Migrations applied.");
 
-        if (includeSampleData)
-        {
-            await SeedDevelopmentAsync(cancellationToken);
-        }
-        else
-        {
-            await SeedProductionSafeAsync(cancellationToken);
-        }
+        await SeedDevelopmentAsync(includeSampleData, cancellationToken);
     }
 
-    private async Task SeedDevelopmentAsync(CancellationToken ct)
+    private async Task SeedDevelopmentAsync(bool includeSampleData, CancellationToken ct)
     {
-        if (!await _db.WeatherForecasts.AnyAsync(ct))
+        if (!includeSampleData)
         {
-            // Fixed dates make fresh sandboxes reproducible for screenshots and investigation.
-            var firstDate = new DateOnly(2025, 1, 1);
-            var forecasts = new[]
-            {
-                new WeatherForecast { Date = firstDate.AddDays(0), TemperatureC = 18, Summary = "Cool" },
-                new WeatherForecast { Date = firstDate.AddDays(1), TemperatureC = 22, Summary = "Mild" },
-                new WeatherForecast { Date = firstDate.AddDays(2), TemperatureC = 35, Summary = "Hot" },
-                new WeatherForecast { Date = firstDate.AddDays(3), TemperatureC = 15, Summary = "Chilly" },
-                new WeatherForecast { Date = firstDate.AddDays(4), TemperatureC = 8, Summary = "Freezing" },
-                new WeatherForecast { Date = firstDate.AddDays(5), TemperatureC = 25, Summary = "Warm" },
-                new WeatherForecast { Date = firstDate.AddDays(6), TemperatureC = 28, Summary = "Balmy" },
-                new WeatherForecast { Date = firstDate.AddDays(7), TemperatureC = 12, Summary = "Cold" },
-                new WeatherForecast { Date = firstDate.AddDays(8), TemperatureC = 32, Summary = "Scorching" },
-                new WeatherForecast { Date = firstDate.AddDays(9), TemperatureC = 20, Summary = "Pleasant" }
-            };
-
-            _db.WeatherForecasts.AddRange(forecasts);
-            await _db.SaveChangesAsync(ct);
+            return;
         }
 
-    }
+        if (!_environment.IsDevelopment() && !_environment.IsEnvironment("Test"))
+        {
+            _logger.LogWarning("Sample-data seeding is disabled in {Environment}; only Development and Test allow it.",
+                _environment.EnvironmentName);
+            return;
+        }
 
-    // just a placeholder for any production-safe seeding
-    private Task SeedProductionSafeAsync(CancellationToken ct)
-        => Task.CompletedTask;
+        await new BookingSeedData(_db).SeedAsync(ct);
+        _logger.LogInformation("Development booking fixtures are ready.");
+    }
 }

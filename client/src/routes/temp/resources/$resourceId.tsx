@@ -8,14 +8,21 @@ import {
 } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  catalogQueryOptions,
+  catalogResourceQueryOptions,
+} from '@/queries/catalog.ts';
+import { QueryFeedback } from '@/features/reservations/QueryFeedback.tsx';
+import { HttpError } from '@/lib/api.ts';
 import { ResourceCard } from '@/features/reservations/ResourceCard.tsx';
 import {
   resourceKindLabels,
-  resources,
-} from '@/features/reservations/mockData.ts';
+  resourceHours,
+} from '@/features/reservations/catalog.ts';
 
 export const Route = createFileRoute('/temp/resources/$resourceId')({
-  component: ResourceReservationPage,
+  component: ResourceReservationRoute,
 });
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -41,9 +48,16 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 });
 
+function ResourceReservationRoute() {
+  const { resourceId } = Route.useParams();
+  return <ResourceReservationPage key={resourceId} />;
+}
+
 function ResourceReservationPage() {
   const { resourceId } = Route.useParams();
-  const resource = resources.find((item) => item.id === resourceId);
+  const resourceQuery = useQuery(catalogResourceQueryOptions(resourceId));
+  const catalog = useQuery(catalogQueryOptions());
+  const resource = resourceQuery.data;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -58,7 +72,6 @@ function ResourceReservationPage() {
   const [repeatInterval, setRepeatInterval] = useState(1);
   const [repeatDays, setRepeatDays] = useState<number[]>([]);
   const [repeatEnd, setRepeatEnd] = useState('never');
-  const [reservationMessage, setReservationMessage] = useState('');
 
   const firstWeekday = new Date(
     visibleMonth.getFullYear(),
@@ -74,8 +87,8 @@ function ResourceReservationPage() {
   const isCurrentMonth =
     visibleMonth.getFullYear() === today.getFullYear() &&
     visibleMonth.getMonth() === today.getMonth();
-  const childResources = resources.filter(
-    (item) => item.parentResourceId === resourceId
+  const childResources = (catalog.data?.resources ?? []).filter(
+    (item) => item.parentResourceId === resource?.id
   );
 
   function changeMonth(offset: number) {
@@ -83,7 +96,23 @@ function ResourceReservationPage() {
       new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1)
     );
     setSelectedTime(null);
-    setReservationMessage('');
+  }
+
+  if (
+    resourceQuery.isPending ||
+    (resourceQuery.isError &&
+      !(
+        resourceQuery.error instanceof HttpError &&
+        resourceQuery.error.status === 404
+      ))
+  ) {
+    return (
+      <QueryFeedback
+        error={resourceQuery.isError}
+        loading={resourceQuery.isPending}
+        retry={resourceQuery.refetch}
+      />
+    );
   }
 
   if (!resource) {
@@ -99,7 +128,9 @@ function ResourceReservationPage() {
     );
   }
 
-  const resourceLabel = resourceKindLabels[resource.kind].toLowerCase();
+  const resourceLabel = (
+    resourceKindLabels[resource.kind] ?? resource.kind
+  ).toLowerCase();
 
   return (
     <main className="content-container py-8 sm:py-10">
@@ -140,7 +171,10 @@ function ResourceReservationPage() {
                 {resource.name}
               </h1>
 
-              <section aria-labelledby="included-features-heading" className="mt-8">
+              <section
+                aria-labelledby="included-features-heading"
+                className="mt-8"
+              >
                 <h2
                   className="text-sm font-bold tracking-wide text-primary-content/70 uppercase"
                   id="included-features-heading"
@@ -172,6 +206,7 @@ function ResourceReservationPage() {
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
                     {resource.building}
+                    {resource.floor && <span className="mt-1 block text-sm text-primary-content/70">{resource.floor}</span>}
                   </dd>
                 </div>
               </div>
@@ -185,7 +220,7 @@ function ResourceReservationPage() {
                     Type
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
-                    {resourceKindLabels[resource.kind]}
+                    {resourceKindLabels[resource.kind] ?? resource.kind}
                   </dd>
                 </div>
               </div>
@@ -199,7 +234,9 @@ function ResourceReservationPage() {
                     Capacity
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
-                    {resource.capacity ? `${resource.capacity} people` : '1 user'}
+                    {resource.capacity
+                      ? `${resource.capacity} people`
+                      : 'Not specified'}
                   </dd>
                 </div>
               </div>
@@ -213,7 +250,7 @@ function ResourceReservationPage() {
                     Hours
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
-                    8:00 AM–5:00 PM
+                    {resourceHours(resource)}
                   </dd>
                 </div>
               </div>
@@ -234,6 +271,11 @@ function ResourceReservationPage() {
               It cannot be booked as a whole room.
             </p>
             <div className="mt-8 grid gap-5 md:grid-cols-2">
+              <QueryFeedback
+                error={catalog.isError}
+                loading={catalog.isPending}
+                retry={catalog.refetch}
+              />
               {childResources.map((childResource) => (
                 <ResourceCard key={childResource.id} resource={childResource} />
               ))}
@@ -245,8 +287,9 @@ function ResourceReservationPage() {
               Reserve this {resourceLabel}
             </h2>
             <p className="mt-2">
-              Choose one or more dates, a start time, and a duration.
-              Availability shown here is sample data.
+              Choose one or more dates, a start time, and a duration. This
+              calendar is a preview; live availability and online booking are
+              coming soon.
             </p>
 
             <div className="mt-8 grid gap-8 lg:grid-cols-3">
@@ -280,7 +323,10 @@ function ResourceReservationPage() {
                       onClick={() => changeMonth(1)}
                       type="button"
                     >
-                      <ChevronRightIcon aria-hidden="true" className="h-5 w-5" />
+                      <ChevronRightIcon
+                        aria-hidden="true"
+                        className="h-5 w-5"
+                      />
                     </button>
                   </div>
                 </div>
@@ -308,7 +354,8 @@ function ResourceReservationPage() {
                     );
                     const isPast = date < today;
                     const isSelected = selectedDates.some(
-                      (selectedDate) => selectedDate.getTime() === date.getTime()
+                      (selectedDate) =>
+                        selectedDate.getTime() === date.getTime()
                     );
                     const isToday = date.getTime() === today.getTime();
 
@@ -345,7 +392,6 @@ function ResourceReservationPage() {
                             );
                           });
                           setSelectedTime(null);
-                          setReservationMessage('');
                         }}
                         type="button"
                       >
@@ -379,7 +425,6 @@ function ResourceReservationPage() {
                     disabled={selectedDates.length === 0}
                     onChange={(event) => {
                       setSelectedTime(event.target.value || null);
-                      setReservationMessage('');
                     }}
                     value={selectedTime ?? ''}
                   >
@@ -400,7 +445,6 @@ function ResourceReservationPage() {
                     className="select mt-2 w-full"
                     onChange={(event) => {
                       setDuration(Number(event.target.value));
-                      setReservationMessage('');
                     }}
                     value={duration}
                   >
@@ -542,12 +586,8 @@ function ResourceReservationPage() {
 
                 <button
                   className="btn btn-secondary mt-6 w-full"
-                  disabled={selectedDates.length === 0 || !selectedTime}
-                  onClick={() =>
-                    setReservationMessage(
-                      'Demo only — this reservation was not submitted.'
-                    )
-                  }
+                  disabled
+                  title="Online booking is coming soon"
                   type="button"
                 >
                   Reserve {resourceLabel}
@@ -556,7 +596,7 @@ function ResourceReservationPage() {
                   aria-live="polite"
                   className="mt-3 text-sm text-base-content/80"
                 >
-                  {reservationMessage || 'Reservations are not submitted yet.'}
+                  Online booking is coming soon. Reservations are not submitted yet.
                 </p>
               </section>
             </div>

@@ -477,6 +477,8 @@ public sealed class TeamResourceService(AppDbContext dbContext)
             {
                 return null;
             }
+            var catalogError = Server.Core.Resources.ResourceDisplayMetadata.Validate(root);
+            if (catalogError != null) return catalogError;
             if (root.TryGetProperty("openingHours", out var hours))
             {
                 if (hours.ValueKind != JsonValueKind.Object)
