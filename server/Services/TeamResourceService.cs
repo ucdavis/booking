@@ -243,7 +243,7 @@ public sealed class TeamResourceService(AppDbContext dbContext)
             }
             if (request.DetailsJson != null)
             {
-                error = ValidateDetails(request.DetailsJson, request.DetailsSchemaVersion, true, out _);
+                error = ValidateDetails(request.DetailsJson, request.DetailsSchemaVersion, true, out _, config.DetailsJson);
                 if (error != null)
                 {
                     return (null, error, 400);
@@ -440,7 +440,7 @@ public sealed class TeamResourceService(AppDbContext dbContext)
         }
     }
 
-    private static string? ValidateDetails(string json, int? requestedVersion, bool editing, out int version)
+    private static string? ValidateDetails(string json, int? requestedVersion, bool editing, out int version, string? previousJson = null)
     {
         version = requestedVersion ?? 1;
         if (string.IsNullOrWhiteSpace(json) || json.Length > FormDefinitionValidator.MaxJsonLength)
@@ -478,7 +478,16 @@ public sealed class TeamResourceService(AppDbContext dbContext)
                 return null;
             }
             var catalogError = Server.Core.Resources.ResourceDisplayMetadata.Validate(root);
-            if (catalogError != null) return catalogError;
+            if (catalogError != null)
+            {
+                // The editor preserves copied metadata it cannot edit. Only grandfather
+                // that exact metadata; changes still need to pass current validation.
+                if (previousJson == null) return catalogError;
+                using var previous = JsonDocument.Parse(previousJson);
+                if (previous.RootElement.ValueKind != JsonValueKind.Object ||
+                    !previous.RootElement.TryGetProperty("catalog", out var savedCatalog) ||
+                    !JsonElement.DeepEquals(savedCatalog, root.GetProperty("catalog"))) return catalogError;
+            }
             if (root.TryGetProperty("openingHours", out var hours))
             {
                 if (hours.ValueKind != JsonValueKind.Object)

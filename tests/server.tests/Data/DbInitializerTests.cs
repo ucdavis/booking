@@ -176,6 +176,48 @@ public class DbInitializerTests
         (await db.ResourceConfigs.FindAsync(config.Id))!.FormJson.Should().Be(originalConfig);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Renamed_fixture_resources_keep_their_identity_edits_and_config_snapshots(bool legacyMetadata)
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        await SeedDevelopmentAsync(db);
+        var resources = await db.Resources.ToListAsync();
+        var originalIds = resources.Select(resource => resource.Id).ToArray();
+        var configIds = await db.ReservationSeries.Select(series => series.ResourceConfigId).ToArrayAsync();
+        foreach (var resource in resources)
+        {
+            resource.Slug = $"renamed-{resource.Id}";
+            resource.Name = $"Renamed fixture {resource.Id}";
+            resource.NameKey = resource.Name.ToUpperInvariant();
+            resource.Description = "Staff edits";
+            if (resource.ParentResourceId == null) resource.PublicAccess = "availability";
+        }
+        if (legacyMetadata)
+        {
+            var seedType = typeof(AppDbContext).Assembly.GetType("Server.Core.Data.BookingSeedData")!;
+            var legacyDetails = (string)seedType.GetField("DetailsJson", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
+            foreach (var config in await db.ResourceConfigs.ToListAsync()) config.DetailsJson = legacyDetails;
+        }
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await SeedDevelopmentAsync(db);
+        db.ChangeTracker.Clear();
+        await SeedDevelopmentAsync(db);
+        db.ChangeTracker.Clear();
+
+        (await db.Resources.Select(resource => resource.Id).ToArrayAsync()).Should().BeEquivalentTo(originalIds);
+        (await db.Resources.ToListAsync()).Should().OnlyContain(resource =>
+            resource.Slug == $"renamed-{resource.Id}" && resource.Name == $"Renamed fixture {resource.Id}" &&
+            resource.Description == "Staff edits" && (resource.ParentResourceId != null || resource.PublicAccess == "availability"));
+        (await db.ResourceConfigs.CountAsync()).Should().Be(legacyMetadata ? 8 : 4);
+        (await db.ReservationSeries.Select(series => series.ResourceConfigId).ToArrayAsync()).Should().BeEquivalentTo(configIds);
+        (await db.ReservationSeries.CountAsync()).Should().Be(3);
+        (await db.Reservations.CountAsync()).Should().Be(3);
+    }
+
     private static Task SeedDevelopmentAsync(AppDbContext db, string environmentName = "Development", bool includeSampleData = true)
     {
         // Exercise only seeding with the in-memory provider; InitializeAsync applies migrations.

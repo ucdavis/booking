@@ -14,42 +14,47 @@ public sealed class ResourceCatalogService(AppDbContext db)
     {
         var resources = await db.Resources.AsNoTracking().Include(resource => resource.Space)
             .Where(resource => resource.IsActive && resource.Space.IsActive).OrderBy(resource => resource.Name).ToListAsync(ct);
-        var configs = await db.ResourceConfigs.AsNoTracking().Where(config => config.PublishedAt != null &&
-            config.Resource.IsActive && config.Resource.Space.IsActive).ToListAsync(ct);
-        var published = configs.GroupBy(config => config.ResourceId)
-            .ToDictionary(group => group.Key, group => group.OrderByDescending(config => config.Version).First());
+        var published = await db.ResourceConfigs.AsNoTracking()
+            .Where(config => config.PublishedAt != null && config.Resource.IsActive && config.Resource.Space.IsActive &&
+                !db.ResourceConfigs.Any(newer => newer.ResourceId == config.ResourceId &&
+                    newer.PublishedAt != null && newer.Version > config.Version))
+            .Select(config => new { config.ResourceId, config.DetailsSchemaVersion, config.DetailsJson })
+            .ToDictionaryAsync(config => config.ResourceId, ct);
         var byId = resources.ToDictionary(resource => resource.Id);
 
-        bool IsVisible(Resource resource)
+        string? PublicAccess(Resource resource)
         {
             var visited = new HashSet<int>();
             while (visited.Add(resource.Id))
             {
-                if (!published.ContainsKey(resource.Id)) return false;
+                if (!published.ContainsKey(resource.Id)) return null;
                 if (resource.ParentResourceId == null)
-                    return resource.PublicAccess == "availability" || resource.PublicAccess == "details";
-                if (!byId.TryGetValue(resource.ParentResourceId.Value, out var parent)) return false;
+                    return resource.PublicAccess == "availability" || resource.PublicAccess == "details" ? resource.PublicAccess : null;
+                if (!byId.TryGetValue(resource.ParentResourceId.Value, out var parent)) return null;
                 resource = parent;
             }
-            return false;
+            return null;
         }
 
-        var visible = resources.Where(IsVisible).ToList();
+        var access = resources.ToDictionary(resource => resource.Id, PublicAccess);
+        var visible = resources.Where(resource => access[resource.Id] != null).ToList();
         var responses = visible.Select(resource =>
         {
             var config = published[resource.Id];
-            var metadata = ResourceDisplayMetadata.Read(config.DetailsSchemaVersion, config.DetailsJson);
+            var showDetails = access[resource.Id] == "details";
+            var metadata = showDetails ? ResourceDisplayMetadata.Read(config.DetailsSchemaVersion, config.DetailsJson) : new();
             var children = visible.Count(child => child.ParentResourceId == resource.Id);
             return new CatalogResourceResponse
             {
                 Id = resource.Id, Name = resource.Name, Kind = resource.Category.ToLowerInvariant(),
                 Building = resource.Space.Name, BuildingCode = resource.Space.Slug, TimeZoneId = resource.Space.TimeZoneId,
-                Description = resource.Description, Capacity = resource.Capacity, IsReservable = resource.IsReservable,
+                Description = showDetails ? resource.Description : null, Capacity = showDetails ? resource.Capacity : null,
+                IsReservable = resource.IsReservable,
                 ParentResourceId = resource.ParentResourceId,
                 ParentName = resource.ParentResourceId == null ? null : byId[resource.ParentResourceId.Value].Name,
                 ChildResourceCount = children, ReservationMode = !resource.IsReservable ? "child-resources" : "whole-resource",
                 RequiresApproval = resource.ApprovalMode == "manual", Floor = metadata.Floor, Features = metadata.Features,
-                OpeningHours = ReadOpeningHours(config),
+                OpeningHours = ReadOpeningHours(config.DetailsSchemaVersion, config.DetailsJson),
             };
         }).ToList();
         return new CatalogResponse
@@ -58,17 +63,18 @@ public sealed class ResourceCatalogService(AppDbContext db)
             Buildings = visible.GroupBy(resource => resource.SpaceId).Select(group => new CatalogBuildingResponse
             {
                 Id = group.Key, Code = group.First().Space.Slug, Name = group.First().Space.Name,
-                Address = group.First().Space.Address, ResourceCount = group.Count(),
+                Address = group.Any(resource => access[resource.Id] == "details") ? group.First().Space.Address : null,
+                ResourceCount = group.Count(),
             }).OrderBy(building => building.Name).ToList(),
         };
     }
 
-    private static Dictionary<string, List<CatalogOpeningInterval>>? ReadOpeningHours(ResourceConfig config)
+    private static Dictionary<string, List<CatalogOpeningInterval>>? ReadOpeningHours(int schemaVersion, string detailsJson)
     {
-        if (config.DetailsSchemaVersion != 1) return null;
+        if (schemaVersion != 1) return null;
         try
         {
-            using var document = JsonDocument.Parse(config.DetailsJson);
+            using var document = JsonDocument.Parse(detailsJson);
             if (document.RootElement.ValueKind != JsonValueKind.Object ||
                 !document.RootElement.TryGetProperty("openingHours", out var hours) || hours.ValueKind != JsonValueKind.Object) return null;
             var result = new Dictionary<string, List<CatalogOpeningInterval>>();

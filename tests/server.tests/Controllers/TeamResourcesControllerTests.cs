@@ -787,6 +787,40 @@ public class TeamResourcesControllerTests
         (await db.ResourceConfigs.SingleAsync()).DetailsJson.Should().Be(DetailsJson);
     }
 
+    [Theory]
+    [InlineData("{\"floor\":null}")]
+    [InlineData("{\"features\":[1]}")]
+    [InlineData("false")]
+    public async Task Unchanged_copied_catalog_metadata_allows_hours_edits_but_changed_invalid_metadata_is_rejected(string catalogMetadata)
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        var (team, user) = await SeedTeam(db);
+        var space = await SeedSpace(db, team);
+        var template = Template("Copied metadata", team.Id);
+        template.ResourceDefaultsJson = "{\"schemaVersion\":1,\"catalog\":" + catalogMetadata + "}";
+        db.ResourceTemplates.Add(template);
+        await db.SaveChangesAsync();
+        var controller = CreateController(db);
+        var created = ReadCreated(await controller.CreateResource(team.Slug, Request(spaceId: space.Id, templateId: template.Id)));
+        db.ChangeTracker.Clear();
+        var resource = await db.Resources.SingleAsync(resource => resource.Id == created.Id);
+        var config = await db.ResourceConfigs.SingleAsync(config => config.ResourceId == created.Id);
+        var changedDetails = "{\"schemaVersion\":1,\"catalog\":" + catalogMetadata +
+            ",\"openingHours\":{\"monday\":[{\"start\":\"09:00\",\"end\":\"17:00\"}]}}";
+
+        var saved = ReadOk(await controller.UpdateResource(team.Slug, resource.Id,
+            Request(saved: resource, config: config, detailsJson: changedDetails)));
+
+        saved.Config!.DetailsJson.Should().Be(changedDetails);
+        db.ChangeTracker.Clear();
+        resource = await db.Resources.SingleAsync(resource => resource.Id == created.Id);
+        config = await db.ResourceConfigs.SingleAsync(config => config.Id == saved.Config.Id);
+        (await controller.UpdateResource(team.Slug, resource.Id,
+            Request(saved: resource, config: config, detailsJson: "{\"schemaVersion\":1,\"catalog\":{\"floor\":123}}")))
+            .Result.Should().BeOfType<BadRequestObjectResult>();
+        (await db.ResourceConfigs.CountAsync()).Should().Be(2);
+    }
+
     [Fact]
     public async Task Configuration_edits_publish_a_new_version_and_preserve_the_version_used_by_existing_reservations()
     {

@@ -149,7 +149,9 @@ function ResourceDirectoryPage() {
             className="text-xl font-semibold text-primary"
             id="results-heading"
           >
-            {filteredResources.length} resources found
+            {catalog.isSuccess
+              ? `${filteredResources.length} resources found`
+              : 'Resources'}
           </h2>
           <p className="text-sm text-base-content/75">
             Browse the current resource catalog.

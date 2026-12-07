@@ -126,6 +126,79 @@ function open(path: string) {
 }
 
 describe('Database-backed catalog screens', () => {
+  it('waits for a successful response before showing the resource count', async () => {
+    let finishRequest!: () => void;
+    const responseReady = new Promise<void>((resolve) => {
+      finishRequest = resolve;
+    });
+    server.use(
+      http.get('/api/catalog', async () => {
+        await responseReady;
+        return HttpResponse.json(catalog);
+      })
+    );
+    open('/temp/resources');
+    await screen.findByRole('status');
+    expect(
+      screen.getByRole('heading', { name: 'Resources' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/resources found/)).not.toBeInTheDocument();
+    await act(async () => finishRequest());
+    expect(
+      await screen.findByRole('heading', { name: '2 resources found' })
+    ).toBeInTheDocument();
+  });
+
+  it.each(['constructor', '__proto__', 'tostring', 'microscope'])(
+    'renders the fallback icon and label for category %s in cards and details',
+    async (kind) => {
+      const custom = { ...room, kind };
+      server.use(
+        http.get('/api/catalog', () =>
+          HttpResponse.json({ ...catalog, resources: [custom] })
+        ),
+        http.get('/api/catalog/resources/47', () => HttpResponse.json(custom))
+      );
+      const rendered = open('/temp/resources');
+      const heading = await screen.findByRole('heading', { name: room.name });
+      expect(
+        within(heading.closest('article')!).getByText(kind)
+      ).toBeInTheDocument();
+      await act(async () => {
+        await rendered.router.navigate({
+          params: { resourceId: '47' },
+          to: '/temp/resources/$resourceId',
+        });
+      });
+      expect(
+        await screen.findByRole('button', { name: `Reserve ${kind}` })
+      ).toBeDisabled();
+    }
+  );
+
+  it('replaces loaded details with not found after a refetch returns 404', async () => {
+    const rendered = open('/temp/resources/47');
+    await screen.findByRole('heading', { name: room.name });
+    server.use(
+      http.get(
+        '/api/catalog/resources/47',
+        () => new HttpResponse(null, { status: 404 })
+      )
+    );
+    await act(async () => {
+      await rendered.queryClient.refetchQueries({
+        queryKey: ['catalog', 'resources', '47'],
+      });
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Resource not found' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: room.name })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Hybrid display')).not.toBeInTheDocument();
+  });
+
   it('renders API records and filters by features, building, and resource type', async () => {
     open('/temp/resources');
     expect(
@@ -218,6 +291,9 @@ describe('Database-backed catalog screens', () => {
     expect(
       await screen.findByText('No resources match those filters')
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: '0 resources found' })
+    ).toBeInTheDocument();
     server.use(
       http.get('/api/catalog', () => new HttpResponse(null, { status: 400 }))
     );
@@ -227,6 +303,7 @@ describe('Database-backed catalog screens', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'We could not load'
     );
+    expect(screen.queryByText(/resources found/)).not.toBeInTheDocument();
     expect(
       screen.queryByText('No resources match those filters')
     ).not.toBeInTheDocument();
@@ -256,6 +333,48 @@ describe('Database-backed catalog screens', () => {
 });
 
 describe('My reservations', () => {
+  it.each([
+    {
+      end: '2099-12-10T18:00:00Z',
+      endDate: 'December 10, 2099',
+      start: '2099-12-08T17:00:00Z',
+    },
+    {
+      end: '2099-01-07T08:30:00Z',
+      endDate: 'January 7, 2099',
+      start: '2099-01-07T07:30:00Z',
+    },
+    {
+      end: '2100-01-01T08:30:00Z',
+      endDate: 'January 1, 2100',
+      start: '2099-12-31T17:00:00Z',
+    },
+    {
+      end: '2099-01-07T01:30:00Z',
+      endDate: null,
+      start: '2099-01-06T23:30:00Z',
+    },
+  ])(
+    'shows an end date only when local dates differ: $start to $end',
+    async ({ end, endDate, start }) => {
+      server.use(
+        http.get('/api/reservations/mine', () =>
+          HttpResponse.json([reservation({ end, start })])
+        )
+      );
+      open('/temp/reservations');
+      const card = (await screen.findByText('API planning session')).closest(
+        'article'
+      )!;
+      const time = within(card).getByText('Time').nextElementSibling!;
+      if (endDate) {
+        expect(time).toHaveTextContent(endDate);
+      } else {
+        expect(time).toHaveTextContent('3:30 PM–5:30 PM PST');
+      }
+    }
+  );
+
   it('groups API reservations, maps statuses, and formats dates in the reservation time zone', async () => {
     server.use(
       http.get('/api/reservations/mine', () =>

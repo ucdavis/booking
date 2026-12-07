@@ -57,7 +57,7 @@ function ResourceReservationPage() {
   const { resourceId } = Route.useParams();
   const resourceQuery = useQuery(catalogResourceQueryOptions(resourceId));
   const catalog = useQuery(catalogQueryOptions());
-  const resource = resourceQuery.data;
+  const resource = resourceQuery.isError ? undefined : resourceQuery.data;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -129,7 +129,9 @@ function ResourceReservationPage() {
   }
 
   const resourceLabel = (
-    resourceKindLabels[resource.kind] ?? resource.kind
+    Object.hasOwn(resourceKindLabels, resource.kind)
+      ? resourceKindLabels[resource.kind]
+      : resource.kind
   ).toLowerCase();
 
   return (
@@ -206,7 +208,11 @@ function ResourceReservationPage() {
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
                     {resource.building}
-                    {resource.floor && <span className="mt-1 block text-sm text-primary-content/70">{resource.floor}</span>}
+                    {resource.floor && (
+                      <span className="mt-1 block text-sm text-primary-content/70">
+                        {resource.floor}
+                      </span>
+                    )}
                   </dd>
                 </div>
               </div>
@@ -220,7 +226,9 @@ function ResourceReservationPage() {
                     Type
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
-                    {resourceKindLabels[resource.kind] ?? resource.kind}
+                    {Object.hasOwn(resourceKindLabels, resource.kind)
+                      ? resourceKindLabels[resource.kind]
+                      : resource.kind}
                   </dd>
                 </div>
               </div>
@@ -596,7 +604,8 @@ function ResourceReservationPage() {
                   aria-live="polite"
                   className="mt-3 text-sm text-base-content/80"
                 >
-                  Online booking is coming soon. Reservations are not submitted yet.
+                  Online booking is coming soon. Reservations are not submitted
+                  yet.
                 </p>
               </section>
             </div>

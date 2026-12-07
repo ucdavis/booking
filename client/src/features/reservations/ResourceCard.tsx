@@ -17,14 +17,18 @@ const kindIcons: Record<ResourceKind, typeof BuildingOffice2Icon> = {
 };
 
 export function ResourceCard({ resource }: { resource: Resource }) {
-  const Icon = kindIcons[resource.kind] ?? BuildingOffice2Icon;
+  const Icon = Object.hasOwn(kindIcons, resource.kind)
+    ? kindIcons[resource.kind]
+    : BuildingOffice2Icon;
 
   return (
     <article className="flex h-full flex-col rounded-sm border border-base-300 bg-base-200 p-5 shadow-sm">
       <div className="flex items-center gap-3">
         <div>
           <p className="text-xs font-semibold tracking-wide text-base-content/60 uppercase">
-            {resourceKindLabels[resource.kind] ?? resource.kind}
+            {Object.hasOwn(resourceKindLabels, resource.kind)
+              ? resourceKindLabels[resource.kind]
+              : resource.kind}
           </p>
           <h3 className="font-semibold text-primary">{resource.name}</h3>
         </div>

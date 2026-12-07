@@ -19,6 +19,72 @@ namespace Server.Tests.Controllers;
 
 public class CatalogControllerTests
 {
+    [Theory]
+    [InlineData("availability", false)]
+    [InlineData("details", true)]
+    public async Task Public_catalog_inherits_root_policy_and_limits_detail_fields(string publicAccess, bool showDetails)
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        await Seed(db);
+        foreach (var resource in await db.Resources.Where(resource => resource.ParentResourceId == null).ToListAsync())
+            resource.PublicAccess = publicAccess;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var response = ReadOk(await Controller(db).GetCatalog());
+
+        response.Resources.Should().HaveCount(4);
+        foreach (var resource in response.Resources)
+        {
+            resource.Name.Should().NotBeNullOrWhiteSpace();
+            resource.Building.Should().NotBeNullOrWhiteSpace();
+            resource.TimeZoneId.Should().Be("America/Los_Angeles");
+            resource.OpeningHours!["monday"].Should().ContainSingle();
+            if (showDetails)
+            {
+                resource.Description.Should().NotBeNullOrWhiteSpace();
+                resource.Floor.Should().NotBeNullOrWhiteSpace();
+                resource.Features.Should().NotBeEmpty();
+            }
+            else
+            {
+                resource.Description.Should().BeNull();
+                resource.Capacity.Should().BeNull();
+                resource.Floor.Should().BeNull();
+                resource.Features.Should().BeEmpty();
+            }
+            ReadOk(await Controller(db).GetResource(resource.Id)).Should().BeEquivalentTo(resource);
+        }
+        if (showDetails) response.Buildings.Should().OnlyContain(building => building.Address != null);
+        else response.Buildings.Should().OnlyContain(building => building.Address == null);
+        response.Resources.Single(resource => resource.Name == "Bench A3").ParentResourceId.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Catalog_reads_the_latest_published_config_when_history_and_a_newer_draft_exist()
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        await Seed(db);
+        var room = await db.Resources.SingleAsync(resource => resource.Slug == "resnick-1155");
+        var original = await db.ResourceConfigs.SingleAsync(config => config.ResourceId == room.Id);
+        foreach (var version in new[] { 2, 3, 4 })
+        {
+            db.ResourceConfigs.Add(new ResourceConfig
+            {
+                ResourceId = room.Id, Version = version, FormSchemaVersion = 1, FormJson = "{}",
+                DetailsJson = JsonSerializer.Serialize(new { catalog = new { floor = $"Floor {version}" } }),
+                CreatedByUserId = original.CreatedByUserId,
+                PublishedByUserId = version == 4 ? null : original.PublishedByUserId,
+                PublishedAt = version == 4 ? null : DateTimeOffset.UtcNow,
+            });
+        }
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        ReadOk(await Controller(db).GetResource(room.Id)).Floor.Should().Be("Floor 3");
+        (await db.ResourceConfigs.CountAsync(config => config.ResourceId == room.Id)).Should().Be(4);
+    }
+
     [Fact]
     public async Task Catalog_uses_published_metadata_and_does_not_expose_private_config_or_reservations()
     {

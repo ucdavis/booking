@@ -9,6 +9,9 @@ namespace Server.Core.Data;
 internal sealed class BookingSeedData(AppDbContext db)
 {
     private const string TimeZoneId = "America/Los_Angeles";
+    private static readonly Guid RoomSubmissionKey = Guid.Parse("f693020c-4eef-4ee1-a844-232279382101");
+    private static readonly Guid BenchSubmissionKey = Guid.Parse("f693020c-4eef-4ee1-a844-232279382102");
+    private static readonly Guid ProjectorSubmissionKey = Guid.Parse("f693020c-4eef-4ee1-a844-232279382103");
     private const string FormJson = """
         {"fields":[{"id":"purpose","type":"textarea","label":"Purpose","validation":{"required":true}}]}
         """;
@@ -41,21 +44,31 @@ internal sealed class BookingSeedData(AppDbContext db)
             }
         }
 
+        // Submission keys and the bench's parent link survive staff edits to names
+        // and slugs. Prefer these existing fixture identities over slug lookups.
+        var fixtureKeys = new[] { RoomSubmissionKey, BenchSubmissionKey, ProjectorSubmissionKey };
+        var fixtures = await db.ReservationSeries.Where(series => fixtureKeys.Contains(series.SubmissionKey))
+            .Include(series => series.Resource).ThenInclude(resource => resource.ParentResource)
+            .ToDictionaryAsync(series => series.SubmissionKey, series => series.Resource, ct);
         var resnick = await GetSpaceAsync("demo-resnick", "Resnick Center", "1142 Shields Drive, Davis, CA 95616", team, now, ct);
         var mondavi = await GetSpaceAsync("demo-rmi", "Robert Mondavi Institute", "392 Old Davis Road, Davis, CA 95616", team, now, ct);
         var room = await GetResourceAsync("resnick-1155", "Room 1155", "room", 20,
-            "Flexible conference room with hybrid meeting technology.", resnick, team, manager, now, ct);
+            "Flexible conference room with hybrid meeting technology.", resnick, team, manager, now, ct,
+            existing: fixtures.GetValueOrDefault(RoomSubmissionKey));
         var lab = await GetResourceAsync("resnick-lab-2215", "Teaching Lab 2215", "room", 24,
-            "Teaching lab with an independently reservable shared bench.", resnick, team, manager, now, ct, isReservable: false);
+            "Teaching lab with an independently reservable shared bench.", resnick, team, manager, now, ct, isReservable: false,
+            existing: fixtures.GetValueOrDefault(BenchSubmissionKey)?.ParentResource);
         var bench = await GetResourceAsync("resnick-bench-a3", "Bench A3", "bench", 2,
-            "Shared wet-lab bench with access to standard utilities.", resnick, team, manager, now, ct, parent: lab);
+            "Shared wet-lab bench with access to standard utilities.", resnick, team, manager, now, ct, parent: lab,
+            existing: fixtures.GetValueOrDefault(BenchSubmissionKey));
         var projector = await GetResourceAsync("rmi-portable-projector", "Portable Projector", "equipment", null,
-            "Portable projector kit for presentations and events.", mondavi, team, manager, now, ct);
+            "Portable projector kit for presentations and events.", mondavi, team, manager, now, ct,
+            existing: fixtures.GetValueOrDefault(ProjectorSubmissionKey));
 
-        var roomConfig = await GetConfigAsync(room, manager, now, ct);
-        await GetConfigAsync(lab, manager, now, ct);
-        var benchConfig = await GetConfigAsync(bench, manager, now, ct);
-        var projectorConfig = await GetConfigAsync(projector, manager, now, ct);
+        var roomConfig = await GetConfigAsync(room, "resnick-1155", manager, now, ct);
+        await GetConfigAsync(lab, "resnick-lab-2215", manager, now, ct);
+        var benchConfig = await GetConfigAsync(bench, "resnick-bench-a3", manager, now, ct);
+        var projectorConfig = await GetConfigAsync(projector, "rmi-portable-projector", manager, now, ct);
 
         // Keep the original anchor on restart, including when restoring a missing fixture.
         var zone = TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
@@ -64,11 +77,11 @@ internal sealed class BookingSeedData(AppDbContext db)
         {
             firstDay = firstDay.AddDays(1);
         }
-        await AddReservationAsync(Guid.Parse("f693020c-4eef-4ee1-a844-232279382101"), room, roomConfig,
+        await AddReservationAsync(RoomSubmissionKey, room, roomConfig,
             requester, firstDay, new TimeOnly(10, 0), 90, "Project planning meeting", "approved", now, zone, ct);
-        await AddReservationAsync(Guid.Parse("f693020c-4eef-4ee1-a844-232279382102"), bench, benchConfig,
+        await AddReservationAsync(BenchSubmissionKey, bench, benchConfig,
             requester, firstDay.AddDays(2), new TimeOnly(9, 0), 180, "Sample preparation", "pending", now, zone, ct);
-        await AddReservationAsync(Guid.Parse("f693020c-4eef-4ee1-a844-232279382103"), projector, projectorConfig,
+        await AddReservationAsync(ProjectorSubmissionKey, projector, projectorConfig,
             requester, firstDay.AddDays(4), new TimeOnly(13, 0), 120, "Graduate research symposium", "approved", now, zone, ct);
 
         // EF saves the entire new graph in one transaction on relational providers.
@@ -111,9 +124,9 @@ internal sealed class BookingSeedData(AppDbContext db)
 
     private async Task<Resource> GetResourceAsync(string slug, string name, string category, int? capacity,
         string description, Space space, Team team, User manager, DateTimeOffset now, CancellationToken ct,
-        Resource? parent = null, bool isReservable = true)
+        Resource? parent = null, bool isReservable = true, Resource? existing = null)
     {
-        var resource = await db.Resources.SingleOrDefaultAsync(resource => resource.SpaceId == space.Id && resource.Slug == slug, ct);
+        var resource = existing ?? await db.Resources.SingleOrDefaultAsync(resource => resource.SpaceId == space.Id && resource.Slug == slug, ct);
         if (resource != null)
         {
             if (resource.TeamId != team.Id)
@@ -126,7 +139,7 @@ internal sealed class BookingSeedData(AppDbContext db)
         {
             Slug = slug, Name = name, NameKey = name.ToUpperInvariant(), Category = category,
             Capacity = capacity, Description = description, Space = space, Team = team, ParentResource = parent,
-            PublicAccess = parent == null ? "availability" : null, IsReservable = isReservable,
+            PublicAccess = parent == null ? "details" : null, IsReservable = isReservable,
             ApprovalMode = parent == null ? "automatic" : "manual", UpdatedByUser = manager,
             CreatedAt = now, UpdatedAt = now,
         };
@@ -134,14 +147,14 @@ internal sealed class BookingSeedData(AppDbContext db)
         return resource;
     }
 
-    private async Task<ResourceConfig> GetConfigAsync(Resource resource, User manager, DateTimeOffset now, CancellationToken ct)
+    private async Task<ResourceConfig> GetConfigAsync(Resource resource, string fixtureSlug, User manager, DateTimeOffset now, CancellationToken ct)
     {
         var config = await db.ResourceConfigs.Where(config => config.ResourceId == resource.Id && config.PublishedAt != null)
             .OrderByDescending(config => config.Version).FirstOrDefaultAsync(ct);
         // Upgrade only our untouched legacy seed settings, through a new immutable version.
         if (config != null && (config.FormJson != FormJson || config.DetailsJson != DetailsJson)) return config;
         var details = JsonNode.Parse(DetailsJson)!;
-        var metadata = resource.Slug switch
+        var metadata = fixtureSlug switch
         {
             "resnick-1155" => new { floor = "First floor", features = new[] { "Video conferencing", "Display", "Whiteboard" } },
             "resnick-lab-2215" or "resnick-bench-a3" => new { floor = "Second floor", features = new[] { "Sink", "Gas", "Power", "Chemical hood nearby" } },

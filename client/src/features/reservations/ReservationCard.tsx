@@ -14,6 +14,15 @@ import {
 } from './catalog.ts';
 
 export function ReservationCard({ reservation }: { reservation: Reservation }) {
+  const dateOptions: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  };
+  const spansDates =
+    reservationDate(reservation.start, reservation.timeZoneId, dateOptions) !==
+    reservationDate(reservation.end, reservation.timeZoneId, dateOptions);
+
   return (
     <article
       className="rounded-sm border border-base-300 bg-base-200 p-5 sm:p-6 shadow-sm"
@@ -84,6 +93,7 @@ export function ReservationCard({ reservation }: { reservation: Reservation }) {
               })}
               –
               {reservationDate(reservation.end, reservation.timeZoneId, {
+                ...(spansDates ? dateOptions : {}),
                 hour: 'numeric',
                 minute: '2-digit',
                 timeZoneName: 'short',
