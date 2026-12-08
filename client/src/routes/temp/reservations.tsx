@@ -7,7 +7,8 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { reservations } from '@/features/reservations/mockData.ts';
+import { useQuery } from '@tanstack/react-query';
+import { upcomingReservationsQueryOptions } from '@/queries/reservations.ts';
 
 export const Route = createFileRoute('/temp/reservations')({
   component: MyReservationsPage,
@@ -31,6 +32,9 @@ const reservationDateFormatter = new Intl.DateTimeFormat('en-US', {
 });
 
 function MyReservationsPage() {
+  const reservationsQuery = useQuery(upcomingReservationsQueryOptions());
+  const reservations = reservationsQuery.data ?? [];
+
   return (
     <main className="content-container py-6 sm:py-10">
       <nav
@@ -66,10 +70,34 @@ function MyReservationsPage() {
           >
             Upcoming
           </h2>
-          <p className="text-sm text-base-content/75">
-            {reservations.length} scheduled
-          </p>
+          {reservationsQuery.isSuccess && (
+            <p className="text-sm text-base-content/75">
+              {reservations.length} scheduled
+            </p>
+          )}
         </div>
+        {reservationsQuery.isPending && (
+          <p className="mt-4 text-base-content/75" role="status">
+            Loading upcoming reservations…
+          </p>
+        )}
+        {reservationsQuery.isError && (
+          <div className="alert alert-error mt-4" role="alert">
+            <span>We could not load your upcoming reservations.</span>
+            <button
+              className="btn btn-sm"
+              onClick={() => void reservationsQuery.refetch()}
+              type="button"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {reservationsQuery.isSuccess && reservations.length === 0 && (
+          <p className="mt-4 text-base-content/75">
+            You have no upcoming reservations.
+          </p>
+        )}
         <div className="mt-4 space-y-3">
           {reservations.map((reservation) => (
             <article
@@ -97,15 +125,17 @@ function MyReservationsPage() {
                     <h3 className="text-lg font-semibold text-primary">
                       {reservation.resourceName}
                     </h3>
-                    <p className="mt-1 text-sm text-base-content/80">
-                      {reservation.purpose}
-                    </p>
+                    {reservation.purpose && (
+                      <p className="mt-1 text-sm text-base-content/80">
+                        {reservation.purpose}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <span
-                  className={`badge badge-lg ${reservation.status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}
+                  className={`badge badge-lg ${reservation.status === 'approved' ? 'badge-success' : 'badge-warning'}`}
                 >
-                  {reservation.status}
+                  {reservation.status === 'approved' ? 'confirmed' : 'pending'}
                 </span>
               </div>
 
@@ -116,7 +146,9 @@ function MyReservationsPage() {
                     className="mt-0.5 h-4 w-4 shrink-0 text-base-content/55"
                   />
                   <div>
-                    <dt className="text-sm font-normal text-base-content/75">Date</dt>
+                    <dt className="text-sm font-normal text-base-content/75">
+                      Date
+                    </dt>
                     <dd className="mt-0.5 text-base font-normal text-base-content">
                       {dateFormatter.format(new Date(reservation.start))}
                     </dd>
@@ -128,7 +160,9 @@ function MyReservationsPage() {
                     className="mt-0.5 h-4 w-4 shrink-0 text-base-content/55"
                   />
                   <div>
-                    <dt className="text-sm font-normal text-base-content/75">Time</dt>
+                    <dt className="text-sm font-normal text-base-content/75">
+                      Time
+                    </dt>
                     <dd className="mt-0.5 text-base font-normal text-base-content">
                       {timeFormatter.format(new Date(reservation.start))}–
                       {timeFormatter.format(new Date(reservation.end))}
@@ -141,7 +175,9 @@ function MyReservationsPage() {
                     className="mt-0.5 h-4 w-4 shrink-0 text-base-content/55"
                   />
                   <div>
-                    <dt className="text-sm font-normal text-base-content/75">Building</dt>
+                    <dt className="text-sm font-normal text-base-content/75">
+                      Building
+                    </dt>
                     <dd className="mt-0.5 text-base font-normal text-base-content">
                       {reservation.building}
                     </dd>
@@ -153,7 +189,9 @@ function MyReservationsPage() {
                     className="mt-0.5 h-4 w-4 shrink-0 text-base-content/55"
                   />
                   <div>
-                    <dt className="text-sm font-normal text-base-content/75">Resource type</dt>
+                    <dt className="text-sm font-normal text-base-content/75">
+                      Resource type
+                    </dt>
                     <dd className="mt-0.5 capitalize text-base font-normal text-base-content">
                       {reservation.resourceKind}
                     </dd>
@@ -173,7 +211,7 @@ function MyReservationsPage() {
                 </button>
                 <Link
                   className="btn btn-sm"
-                  params={{ resourceId: reservation.resourceId }}
+                  params={{ resourceId: String(reservation.resourceId) }}
                   to="/temp/resources/$resourceId"
                 >
                   View resource
