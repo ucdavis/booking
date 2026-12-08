@@ -8,7 +8,12 @@ import {
 } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { upcomingReservationsQueryOptions } from '@/queries/reservations.ts';
+import { useState } from 'react';
+import { CancelReservationDialog } from '@/features/reservations/CancelReservationDialog.tsx';
+import {
+  upcomingReservationsQueryOptions,
+  type UpcomingReservation,
+} from '@/queries/reservations.ts';
 
 export const Route = createFileRoute('/temp/reservations')({
   component: MyReservationsPage,
@@ -34,6 +39,9 @@ const reservationDateFormatter = new Intl.DateTimeFormat('en-US', {
 function MyReservationsPage() {
   const reservationsQuery = useQuery(upcomingReservationsQueryOptions());
   const reservations = reservationsQuery.data ?? [];
+  const [reservationToCancel, setReservationToCancel] =
+    useState<UpcomingReservation | null>(null);
+  const [cancellationMessage, setCancellationMessage] = useState('');
 
   return (
     <main className="content-container py-6 sm:py-10">
@@ -61,6 +69,12 @@ function MyReservationsPage() {
           Reserve a resource
         </Link>
       </div>
+
+      {cancellationMessage && (
+        <p className="mt-5 text-base-content/80" role="status">
+          {cancellationMessage}
+        </p>
+      )}
 
       <section aria-labelledby="upcoming-heading" className="mt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -203,6 +217,10 @@ function MyReservationsPage() {
                 <button
                   aria-label="Cancel reservation"
                   className="btn btn-sm"
+                  onClick={() => {
+                    setCancellationMessage('');
+                    setReservationToCancel(reservation);
+                  }}
                   title="Cancel reservation"
                   type="button"
                 >
@@ -239,6 +257,19 @@ function MyReservationsPage() {
           </p>
         </div>
       </section>
+      {reservationToCancel && (
+        <CancelReservationDialog
+          key={reservationToCancel.id}
+          onClose={() => setReservationToCancel(null)}
+          onConfirm={() => {
+            setReservationToCancel(null);
+            setCancellationMessage(
+              'Your reservation has not been canceled. Cancellation is not available yet.'
+            );
+          }}
+          reservation={reservationToCancel}
+        />
+      )}
     </main>
   );
 }
