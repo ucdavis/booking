@@ -7,11 +7,13 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CancelReservationDialog } from '@/features/reservations/CancelReservationDialog.tsx';
 import {
   upcomingReservationsQueryOptions,
+  cancelReservation,
+  cancellationErrorMessage,
   type UpcomingReservation,
 } from '@/queries/reservations.ts';
 
@@ -42,6 +44,21 @@ function MyReservationsPage() {
   const [reservationToCancel, setReservationToCancel] =
     useState<UpcomingReservation | null>(null);
   const [cancellationMessage, setCancellationMessage] = useState('');
+  const queryClient = useQueryClient();
+  const cancellationMutation = useMutation({
+    mutationFn: cancelReservation,
+    onSuccess: async (_, id) => {
+      const queryKey = upcomingReservationsQueryOptions().queryKey;
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<UpcomingReservation[]>(queryKey, (current) =>
+        current?.filter((reservation) => reservation.id !== id)
+      );
+      setReservationToCancel(null);
+      setCancellationMessage('Your reservation has been canceled.');
+      await queryClient.invalidateQueries({ queryKey });
+    },
+    retry: false,
+  });
 
   return (
     <main className="content-container py-6 sm:py-10">
@@ -218,6 +235,7 @@ function MyReservationsPage() {
                   aria-label="Cancel reservation"
                   className="btn btn-sm"
                   onClick={() => {
+                    cancellationMutation.reset();
                     setCancellationMessage('');
                     setReservationToCancel(reservation);
                   }}
@@ -259,14 +277,15 @@ function MyReservationsPage() {
       </section>
       {reservationToCancel && (
         <CancelReservationDialog
+          errorMessage={
+            cancellationMutation.isError
+              ? cancellationErrorMessage(cancellationMutation.error)
+              : null
+          }
+          isPending={cancellationMutation.isPending}
           key={reservationToCancel.id}
           onClose={() => setReservationToCancel(null)}
-          onConfirm={() => {
-            setReservationToCancel(null);
-            setCancellationMessage(
-              'Your reservation has not been canceled. Cancellation is not available yet.'
-            );
-          }}
+          onConfirm={() => cancellationMutation.mutate(reservationToCancel.id)}
           reservation={reservationToCancel}
         />
       )}

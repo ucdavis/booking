@@ -14,10 +14,14 @@ const timeFormatter = new Intl.DateTimeFormat('en-US', {
 });
 
 export function CancelReservationDialog({
+  errorMessage,
+  isPending,
   onClose,
   onConfirm,
   reservation,
 }: {
+  errorMessage: string | null;
+  isPending: boolean;
   onClose: () => void;
   onConfirm: () => void;
   reservation: Pick<
@@ -43,15 +47,17 @@ export function CancelReservationDialog({
 
   return (
     <dialog
-      aria-describedby="cancel-reservation-description cancel-reservation-preview"
+      aria-describedby="cancel-reservation-description"
       aria-labelledby="cancel-reservation-title"
       className="modal"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!isPending) {
+          onClose();
+        }
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (event.target === event.currentTarget && !isPending) {
           onClose();
         }
       }}
@@ -81,23 +87,28 @@ export function CancelReservationDialog({
             {timeFormatter.format(new Date(reservation.end))}
           </p>
         </div>
-        <p
-          className="mt-4 text-sm text-base-content/75"
-          id="cancel-reservation-preview"
-        >
-          This is a preview. Confirming will not cancel your reservation yet.
-        </p>
+        {errorMessage && (
+          <p className="mt-4 text-error" role="alert">
+            {errorMessage}
+          </p>
+        )}
         <div className="modal-action">
           <button
             className="btn btn-ghost"
+            disabled={isPending}
             onClick={onClose}
             ref={cancelRef}
             type="button"
           >
             Keep reservation
           </button>
-          <button className="btn btn-error" onClick={onConfirm} type="button">
-            Confirm cancellation
+          <button
+            className="btn btn-error"
+            disabled={isPending}
+            onClick={onConfirm}
+            type="button"
+          >
+            {isPending ? 'Canceling…' : 'Confirm cancellation'}
           </button>
         </div>
       </div>
