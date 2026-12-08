@@ -7,6 +7,69 @@ namespace Server.Controllers;
 
 public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerBase
 {
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<List<ResourceDirectoryResponse>>> GetResources(
+        CancellationToken cancellationToken = default)
+    {
+        var iamId = User.FindFirst("ucdPersonIAMID")?.Value;
+        if (string.IsNullOrWhiteSpace(iamId) ||
+            !await dbContext.Users.AnyAsync(user => user.IamId == iamId && user.IsActive, cancellationToken))
+        {
+            return Forbid();
+        }
+
+        var rows = await dbContext.Resources.AsNoTracking()
+            .Where(resource => resource.IsActive && resource.Space.IsActive)
+            .OrderBy(resource => resource.Space.Name).ThenBy(resource => resource.Name).ThenBy(resource => resource.Id)
+            .Select(resource => new
+            {
+                resource.ParentResourceId,
+                resource.PublicAccess,
+                HasReservableChildren = dbContext.Resources.Any(child =>
+                    child.ParentResourceId == resource.Id && child.IsActive && child.IsReservable),
+                Summary = new ResourceDirectoryResponse
+                {
+                    Id = resource.Id,
+                    Name = resource.Name,
+                    Category = resource.Category,
+                    SpaceId = resource.SpaceId,
+                    Building = resource.Space.Name,
+                    ParentName = resource.ParentResource == null ? null : resource.ParentResource.Name,
+                    Description = resource.Description,
+                    Capacity = resource.Capacity,
+                    IsReservable = resource.IsReservable,
+                    RequiresApproval = resource.ApprovalMode == "manual",
+                },
+            })
+            .ToListAsync(cancellationToken);
+
+        // Resolve inherited visibility from the narrow projection without querying each ancestor.
+        // Starting at visible roots also excludes orphaned, cyclic, and inactive branches.
+        var children = rows.ToLookup(row => row.ParentResourceId);
+        var pending = new Queue<int>(rows.Where(row => row.ParentResourceId == null &&
+                (row.PublicAccess == "availability" || row.PublicAccess == "details"))
+            .Select(row => row.Summary.Id));
+        var visibleIds = new HashSet<int>();
+        while (pending.TryDequeue(out var id))
+        {
+            if (!visibleIds.Add(id))
+            {
+                continue;
+            }
+            foreach (var child in children[id])
+            {
+                pending.Enqueue(child.Summary.Id);
+            }
+        }
+
+        var resources = rows.Where(row => visibleIds.Contains(row.Summary.Id) &&
+                (row.Summary.IsReservable || row.HasReservableChildren))
+            .Select(row => row.Summary).ToList();
+
+        return Ok(resources);
+    }
+
     [HttpGet("{id:int}")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<BookingResourceResponse>> GetResource(int id,

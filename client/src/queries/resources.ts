@@ -114,6 +114,24 @@ export type BookingResource = {
   name: string;
 };
 
+export type DirectoryResource = BookingResource & {
+  parentName: string | null;
+  requiresApproval: boolean;
+  spaceId: number;
+};
+
+export const resourceDirectoryQueryOptions = () =>
+  queryOptions({
+    queryFn: ({ signal }) =>
+      fetchJson<DirectoryResource[]>(
+        '/api/resources',
+        { cache: 'no-store' },
+        signal
+      ),
+    queryKey: ['resources', 'directory'] as const,
+    retry,
+  });
+
 export const bookingResourceQueryOptions = (id: number) =>
   queryOptions({
     enabled: Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647,
