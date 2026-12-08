@@ -13,12 +13,10 @@ import { Route as authenticatedRouteRouteImport } from './routes/(authenticated)
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as authenticatedIndexRouteImport } from './routes/(authenticated)/index'
 import { Route as authenticatedAdminRouteImport } from './routes/(authenticated)/admin'
-import { Route as authenticatedFetchRouteImport } from './routes/(authenticated)/fetch'
 import { Route as authenticatedFormRouteImport } from './routes/(authenticated)/form'
 import { Route as authenticatedMeRouteImport } from './routes/(authenticated)/me'
 import { Route as authenticatedNotificationRouteImport } from './routes/(authenticated)/notification'
 import { Route as authenticatedStylesRouteImport } from './routes/(authenticated)/styles'
-import { Route as authenticatedTableExportRouteImport } from './routes/(authenticated)/table-export'
 import { Route as TempIndexRouteImport } from './routes/temp/index'
 import { Route as TempBuildingRouteImport } from './routes/temp/building'
 import { Route as TempReservationsRouteImport } from './routes/temp/reservations'
@@ -63,11 +61,6 @@ const authenticatedAdminRoute = authenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => authenticatedRouteRoute,
 } as any)
-const authenticatedFetchRoute = authenticatedFetchRouteImport.update({
-  id: '/fetch',
-  path: '/fetch',
-  getParentRoute: () => authenticatedRouteRoute,
-} as any)
 const authenticatedFormRoute = authenticatedFormRouteImport.update({
   id: '/form',
   path: '/form',
@@ -89,12 +82,6 @@ const authenticatedStylesRoute = authenticatedStylesRouteImport.update({
   path: '/styles',
   getParentRoute: () => authenticatedRouteRoute,
 } as any)
-const authenticatedTableExportRoute =
-  authenticatedTableExportRouteImport.update({
-    id: '/table-export',
-    path: '/table-export',
-    getParentRoute: () => authenticatedRouteRoute,
-  } as any)
 const TempIndexRoute = TempIndexRouteImport.update({
   id: '/temp/',
   path: '/temp/',
@@ -233,12 +220,10 @@ const authenticatedTeamsTeamSlugResourcesNewRoute =
 export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/admin': typeof authenticatedAdminRouteWithChildren
-  '/fetch': typeof authenticatedFetchRoute
   '/form': typeof authenticatedFormRoute
   '/me': typeof authenticatedMeRoute
   '/notification': typeof authenticatedNotificationRoute
   '/styles': typeof authenticatedStylesRoute
-  '/table-export': typeof authenticatedTableExportRoute
   '/temp/building': typeof TempBuildingRoute
   '/temp/reservations': typeof TempReservationsRoute
   '/temp/room': typeof TempRoomRoute
@@ -267,12 +252,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/about': typeof AboutRoute
-  '/fetch': typeof authenticatedFetchRoute
   '/form': typeof authenticatedFormRoute
   '/me': typeof authenticatedMeRoute
   '/notification': typeof authenticatedNotificationRoute
   '/styles': typeof authenticatedStylesRoute
-  '/table-export': typeof authenticatedTableExportRoute
   '/temp/building': typeof TempBuildingRoute
   '/temp/reservations': typeof TempReservationsRoute
   '/temp/room': typeof TempRoomRoute
@@ -302,12 +285,10 @@ export interface FileRoutesById {
   '/(authenticated)': typeof authenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/(authenticated)/admin': typeof authenticatedAdminRouteWithChildren
-  '/(authenticated)/fetch': typeof authenticatedFetchRoute
   '/(authenticated)/form': typeof authenticatedFormRoute
   '/(authenticated)/me': typeof authenticatedMeRoute
   '/(authenticated)/notification': typeof authenticatedNotificationRoute
   '/(authenticated)/styles': typeof authenticatedStylesRoute
-  '/(authenticated)/table-export': typeof authenticatedTableExportRoute
   '/temp/building': typeof TempBuildingRoute
   '/temp/reservations': typeof TempReservationsRoute
   '/temp/room': typeof TempRoomRoute
@@ -339,12 +320,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/about'
     | '/admin'
-    | '/fetch'
     | '/form'
     | '/me'
     | '/notification'
     | '/styles'
-    | '/table-export'
     | '/temp/building'
     | '/temp/reservations'
     | '/temp/room'
@@ -373,12 +352,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/about'
-    | '/fetch'
     | '/form'
     | '/me'
     | '/notification'
     | '/styles'
-    | '/table-export'
     | '/temp/building'
     | '/temp/reservations'
     | '/temp/room'
@@ -407,12 +384,10 @@ export interface FileRouteTypes {
     | '/(authenticated)'
     | '/about'
     | '/(authenticated)/admin'
-    | '/(authenticated)/fetch'
     | '/(authenticated)/form'
     | '/(authenticated)/me'
     | '/(authenticated)/notification'
     | '/(authenticated)/styles'
-    | '/(authenticated)/table-export'
     | '/temp/building'
     | '/temp/reservations'
     | '/temp/room'
@@ -482,13 +457,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authenticatedAdminRouteImport
       parentRoute: typeof authenticatedRouteRoute
     }
-    '/(authenticated)/fetch': {
-      id: '/(authenticated)/fetch'
-      path: '/fetch'
-      fullPath: '/fetch'
-      preLoaderRoute: typeof authenticatedFetchRouteImport
-      parentRoute: typeof authenticatedRouteRoute
-    }
     '/(authenticated)/form': {
       id: '/(authenticated)/form'
       path: '/form'
@@ -515,13 +483,6 @@ declare module '@tanstack/react-router' {
       path: '/styles'
       fullPath: '/styles'
       preLoaderRoute: typeof authenticatedStylesRouteImport
-      parentRoute: typeof authenticatedRouteRoute
-    }
-    '/(authenticated)/table-export': {
-      id: '/(authenticated)/table-export'
-      path: '/table-export'
-      fullPath: '/table-export'
-      preLoaderRoute: typeof authenticatedTableExportRouteImport
       parentRoute: typeof authenticatedRouteRoute
     }
     '/temp/': {
@@ -773,24 +734,20 @@ const authenticatedTeamsTeamSlugRouteWithChildren =
 
 interface authenticatedRouteRouteChildren {
   authenticatedAdminRoute: typeof authenticatedAdminRouteWithChildren
-  authenticatedFetchRoute: typeof authenticatedFetchRoute
   authenticatedFormRoute: typeof authenticatedFormRoute
   authenticatedMeRoute: typeof authenticatedMeRoute
   authenticatedNotificationRoute: typeof authenticatedNotificationRoute
   authenticatedStylesRoute: typeof authenticatedStylesRoute
-  authenticatedTableExportRoute: typeof authenticatedTableExportRoute
   authenticatedIndexRoute: typeof authenticatedIndexRoute
   authenticatedTeamsTeamSlugRoute: typeof authenticatedTeamsTeamSlugRouteWithChildren
 }
 
 const authenticatedRouteRouteChildren: authenticatedRouteRouteChildren = {
   authenticatedAdminRoute: authenticatedAdminRouteWithChildren,
-  authenticatedFetchRoute: authenticatedFetchRoute,
   authenticatedFormRoute: authenticatedFormRoute,
   authenticatedMeRoute: authenticatedMeRoute,
   authenticatedNotificationRoute: authenticatedNotificationRoute,
   authenticatedStylesRoute: authenticatedStylesRoute,
-  authenticatedTableExportRoute: authenticatedTableExportRoute,
   authenticatedIndexRoute: authenticatedIndexRoute,
   authenticatedTeamsTeamSlugRoute: authenticatedTeamsTeamSlugRouteWithChildren,
 }

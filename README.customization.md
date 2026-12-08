@@ -385,7 +385,6 @@ See [optional email notifications](server.core/Notification/README.md) for SMTP 
 Remove or rewrite sample artifacts so they do not ship:
 
 - **Backend**
-  - Delete `server/Controllers/WeatherForecastController.cs` and associated domain types/seeds in `server.core/Domain/Weather.cs`, `server.core/Data/AppDbContext.cs`, and `server.core/Data/DbInitializer.cs`.
   - Replace the sample EF Core migrations in `server.core/Migrations/` with migrations for your own schema (`dotnet ef migrations add InitialCreate -p server.core -s server`).
   - Review `UserController` and shape the `/api/user/me` payload/claims to match your app.
 - **Frontend**
