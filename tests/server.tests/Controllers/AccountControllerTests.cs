@@ -30,7 +30,7 @@ public class AccountControllerTests
     [InlineData("https://example.test/phishing", "/")]
     [InlineData("//example.test/phishing", "/")]
     [InlineData("/\\example.test/phishing", "/")]
-    [InlineData("/fetch?sort=date", "/fetch?sort=date")]
+    [InlineData("/me?sort=date", "/me?sort=date")]
     [InlineData("~/me", "~/me")]
     public void Login_only_redirects_to_local_paths(string? returnUrl, string expectedUrl)
     {
