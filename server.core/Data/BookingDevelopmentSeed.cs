@@ -82,14 +82,33 @@ internal static class BookingDevelopmentSeed
                 resource => resource.SpaceId == space.Id && resource.Slug == data.Slug, ct);
             if (resource == null)
             {
-                Resource? parent = data.ParentSlug == null ? null : resources[data.ParentSlug];
+                // Slugs are also unique within a team in the application. A matching
+                // resource at another location must not be reused for this fixture.
+                if (await db.Resources.AnyAsync(resource => resource.TeamId == team.Id && resource.Slug == data.Slug, ct))
+                {
+                    continue;
+                }
+                Resource? parent = null;
+                if (data.ParentSlug != null && !resources.TryGetValue(data.ParentSlug, out parent))
+                {
+                    continue;
+                }
                 if (parent != null && parent.TeamId != team.Id)
+                {
+                    continue;
+                }
+                var nameKey = data.Name.ToUpperInvariant();
+                int? parentId = parent?.Id;
+                // A changed slug must not recreate an existing sibling by name.
+                // Skip collisions without attaching fixtures to an unrelated resource.
+                if (await db.Resources.AnyAsync(resource => resource.SpaceId == space.Id &&
+                    resource.ParentResourceId == parentId && resource.NameKey == nameKey, ct))
                 {
                     continue;
                 }
                 resource = new Resource
                 {
-                    Slug = data.Slug, Name = data.Name, NameKey = data.Name.ToUpperInvariant(),
+                    Slug = data.Slug, Name = data.Name, NameKey = nameKey,
                     Category = data.Category, Description = data.Description, Capacity = data.Capacity,
                     Space = space, Team = team, ParentResource = parent,
                     PublicAccess = parent == null ? "availability" : null,
