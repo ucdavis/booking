@@ -103,3 +103,26 @@ export function resourceErrorMessage(error: unknown): string {
   }
   return 'We could not save your changes. Please try again.';
 }
+
+export type BookingResource = {
+  building: string;
+  capacity: number | null;
+  category: string;
+  description: string | null;
+  id: number;
+  isReservable: boolean;
+  name: string;
+};
+
+export const bookingResourceQueryOptions = (id: number) =>
+  queryOptions({
+    enabled: Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647,
+    queryFn: ({ signal }) =>
+      fetchJson<BookingResource>(
+        `/api/resources/${id}`,
+        { cache: 'no-store' },
+        signal
+      ),
+    queryKey: ['booking-resource', id] as const,
+    retry,
+  });
