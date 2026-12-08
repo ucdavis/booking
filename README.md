@@ -152,7 +152,13 @@ In development, the frontend runs from **http://localhost:5173** and proxies bac
 
 The backend requires a SQL Server connection string.
 
-Startup always applies migrations. Set `DevelopmentData__SeedOnStartup=true` to run the sample-data seeding hook; the Docker sandbox enables it by default. The sample-data and production-safe seeding hooks in `server.core/Data/DbInitializer.cs` are currently empty and ready for future seed data.
+Startup always applies migrations in every environment. Booking demo seeding runs only when the environment is `Development` and `DevelopmentData__SeedOnStartup=true`; the Docker sandbox enables both by default. Seeding is skipped in every other environment, even if that flag is enabled. `server.core/Data/BookingDevelopmentSeed.cs` adds missing records without overwriting existing profiles, roles, catalog edits, or reservations.
+
+The booking seeds contain three buildings, twelve resources, and three reservations. These combine the nine resources in the frontend booking mock data with the three additional rooms from the building mockup; the overlapping Room 1155 and Room 1210 records are seeded once. The central mock dataset supplies the building addresses. Display-only building counts and static availability messages are not stored as facts. Floor, equipment features, and the training flag are stored in resource configuration JSON; the training flag is descriptive metadata, not an enforced training policy.
+
+The seeds also create the `Demo Booking` team, its building links, and Basic User (`sandbox-10002`, `basic@example.test`) if missing. A missing membership grants Basic User administration of that demo team, without granting site administration; existing profiles and membership roles are preserved. Every new resource gets a published configuration with a Purpose field and the mockup's 8 AM–5 PM hours. Reservations belong to Basic User and retain the prototype's September/October 2026 dates in Pacific time, mapping `confirmed` to the database's `approved` status. Seeding does not send notifications, create calendar events, or call payment services.
+
+The frontend mock pages remain unchanged and still use their local data. Automated-test fixtures remain separate. To populate a database, the application must be started with sample seeding enabled; generating or building this code does not seed anything.
 
 - Outside DevContainer, the default development connection points to the SQL Server container published on `localhost:14335`.
 - Inside DevContainer, `devcontainer.json` overrides `DB_CONNECTION` to use the internal Docker hostname `sql:1433`.

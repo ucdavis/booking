@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Server.Core.Data;
 
@@ -11,11 +12,13 @@ public class DbInitializer : IDbInitializer
 {
     private readonly AppDbContext _db;
     private readonly ILogger<DbInitializer> _logger;
+    private readonly IHostEnvironment _environment;
 
-    public DbInitializer(AppDbContext db, ILogger<DbInitializer> logger)
+    public DbInitializer(AppDbContext db, ILogger<DbInitializer> logger, IHostEnvironment environment)
     {
         _db = db;
         _logger = logger;
+        _environment = environment;
     }
 
     public async Task InitializeAsync(bool includeSampleData, CancellationToken cancellationToken = default)
@@ -24,21 +27,12 @@ public class DbInitializer : IDbInitializer
         await _db.Database.MigrateAsync(cancellationToken);
         _logger.LogInformation("Migrations applied.");
 
-        if (includeSampleData)
+        if (_environment.IsDevelopment() && includeSampleData)
         {
             await SeedDevelopmentAsync(cancellationToken);
         }
-        else
-        {
-            await SeedProductionSafeAsync(cancellationToken);
-        }
     }
 
-    // Add repeatable sample-data seeding here; existing records should be preserved.
     private Task SeedDevelopmentAsync(CancellationToken ct)
-        => Task.CompletedTask;
-
-    // Add any required production-safe reference data here.
-    private Task SeedProductionSafeAsync(CancellationToken ct)
-        => Task.CompletedTask;
+        => BookingDevelopmentSeed.SeedAsync(_db, ct);
 }
