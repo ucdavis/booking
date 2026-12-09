@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { UpcomingReservation } from '@/queries/reservations.ts';
 
 const dateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -19,6 +19,7 @@ export function CancelReservationDialog({
   onClose,
   onConfirm,
   reservation,
+  restoreFocusRef,
 }: {
   errorMessage: string | null;
   isPending: boolean;
@@ -28,6 +29,7 @@ export function CancelReservationDialog({
     UpcomingReservation,
     'building' | 'end' | 'resourceName' | 'start'
   >;
+  restoreFocusRef: RefObject<HTMLElement | null>;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -35,15 +37,18 @@ export function CancelReservationDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
     const previousFocus = document.activeElement as HTMLElement | null;
+    const fallbackFocus = restoreFocusRef.current;
     dialog?.showModal();
     cancelRef.current?.focus();
     return () => {
       dialog?.close();
       if (previousFocus?.isConnected) {
         previousFocus.focus?.();
+      } else if (fallbackFocus?.isConnected) {
+        fallbackFocus.focus();
       }
     };
-  }, []);
+  }, [restoreFocusRef]);
 
   return (
     <dialog

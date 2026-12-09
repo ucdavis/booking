@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Server.Core.Data;
+using Server.Core.Domain;
 using Server.Models.Resources;
 
 namespace Server.Controllers;
@@ -76,10 +77,22 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
         CancellationToken cancellationToken = default)
     {
         var iamId = User.FindFirst("ucdPersonIAMID")?.Value;
-        if (string.IsNullOrWhiteSpace(iamId) ||
-            !await dbContext.Users.AnyAsync(user => user.IamId == iamId && user.IsActive, cancellationToken))
+        if (string.IsNullOrWhiteSpace(iamId))
         {
             return Forbid();
+        }
+        var user = await dbContext.Users.AsNoTracking()
+            .Where(user => user.IamId == iamId && user.IsActive)
+            .Select(user => new { user.Id, user.IsAdmin })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (user == null)
+        {
+            return Forbid();
+        }
+
+        if (!await CanViewResource(id, user.Id, user.IsAdmin, cancellationToken))
+        {
+            return NotFound("That resource could not be found.");
         }
 
         var resource = await dbContext.Resources.AsNoTracking()
@@ -114,5 +127,53 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
             .SingleOrDefaultAsync(cancellationToken);
 
         return resource == null ? NotFound("That resource could not be found.") : Ok(resource);
+    }
+
+    private async Task<bool> CanViewResource(int id, int userId, bool isSiteAdmin,
+        CancellationToken cancellationToken)
+    {
+        var current = await dbContext.Resources.AsNoTracking()
+            .Where(resource => resource.Id == id && resource.IsActive && resource.Space.IsActive)
+            .Select(resource => new
+            {
+                resource.Id, resource.TeamId, resource.SpaceId, resource.ParentResourceId, resource.PublicAccess,
+            }).SingleOrDefaultAsync(cancellationToken);
+        if (current == null)
+        {
+            return false;
+        }
+
+        // Visibility belongs to the root. Resolve only this resource's ancestors;
+        // malformed or inactive branches remain inaccessible even to administrators.
+        var teamId = current.TeamId;
+        var spaceId = current.SpaceId;
+        var visited = new HashSet<int> { current.Id };
+        while (current.ParentResourceId != null)
+        {
+            var parentId = current.ParentResourceId.Value;
+            if (!visited.Add(parentId))
+            {
+                return false;
+            }
+            current = await dbContext.Resources.AsNoTracking()
+                .Where(resource => resource.Id == parentId && resource.TeamId == teamId &&
+                    resource.SpaceId == spaceId && resource.IsActive && resource.Space.IsActive)
+                .Select(resource => new
+                {
+                    resource.Id, resource.TeamId, resource.SpaceId, resource.ParentResourceId, resource.PublicAccess,
+                }).SingleOrDefaultAsync(cancellationToken);
+            if (current == null)
+            {
+                return false;
+            }
+        }
+
+        if (current.PublicAccess == "availability" || current.PublicAccess == "details" || isSiteAdmin)
+        {
+            return true;
+        }
+        return await dbContext.TeamPermissions.AnyAsync(permission => permission.TeamId == teamId &&
+            permission.UserId == userId && (permission.Role == TeamRole.Admin || permission.Role == TeamRole.Editor ||
+                permission.Role == TeamRole.Viewer || permission.Role == TeamRole.Approver), cancellationToken);
     }
 }

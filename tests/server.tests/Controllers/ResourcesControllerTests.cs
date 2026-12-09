@@ -10,6 +10,133 @@ namespace Server.Tests.Controllers;
 
 public class ResourcesControllerTests
 {
+    [Theory]
+    [InlineData("availability", null, false, true)]
+    [InlineData("details", null, false, true)]
+    [InlineData("none", null, false, false)]
+    [InlineData("none", TeamRole.Admin, false, true)]
+    [InlineData("none", TeamRole.Editor, false, true)]
+    [InlineData("none", TeamRole.Viewer, false, true)]
+    [InlineData("none", TeamRole.Approver, false, true)]
+    [InlineData("none", null, true, true)]
+    public async Task GetResource_applies_root_visibility_and_current_database_permissions(
+        string visibility, TeamRole? role, bool siteAdmin, bool expectedAccess)
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        var user = new User { IamId = "reader", Name = "Reader", IsAdmin = siteAdmin };
+        var team = new Team { Name = "Facilities", Slug = "facilities" };
+        var space = new Space { Name = "Building", Slug = "building", TimeZoneId = "America/Los_Angeles" };
+        Resource Create(string name, Resource? parent = null)
+        {
+            var resource = new Resource
+            {
+                Name = name, NameKey = name, Slug = name, Category = "room", Team = team,
+                Space = space, UpdatedByUser = user, ParentResource = parent,
+                PublicAccess = parent == null ? visibility : null,
+            };
+            db.Resources.Add(resource);
+            return resource;
+        }
+        var root = Create("Root");
+        var child = Create("Child", root);
+        var nested = Create("Nested", child);
+        if (role != null)
+        {
+            db.TeamPermissions.Add(new TeamPermission { Team = team, User = user, Role = role.Value });
+        }
+        // Membership of a different team and an administrator claim must not grant access.
+        db.TeamPermissions.Add(new TeamPermission
+        {
+            Team = new Team { Name = "Other", Slug = "other" }, User = user, Role = TeamRole.Admin,
+        });
+        await db.SaveChangesAsync();
+        var ids = new[] { root.Id, child.Id, nested.Id };
+        db.ChangeTracker.Clear();
+        var controller = new ResourcesController(db)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(
+                        [new Claim("ucdPersonIAMID", "reader"), new Claim(ClaimTypes.Role, "Admin")], "TestAuth")),
+                },
+            },
+        };
+
+        foreach (var id in ids)
+        {
+            var result = await controller.GetResource(id);
+            if (expectedAccess)
+            {
+                var response = result.Result.Should().BeOfType<OkObjectResult>().Subject.Value.Should()
+                    .BeOfType<BookingResourceResponse>().Subject;
+                response.Id.Should().Be(id);
+                response.Children.Select(resource => resource.Id).Should().BeEquivalentTo(
+                    id == root.Id ? [child.Id] : id == child.Id ? [nested.Id] : Array.Empty<int>());
+            }
+            else
+            {
+                result.Result.Should().BeOfType<NotFoundObjectResult>();
+            }
+        }
+        db.ChangeTracker.Entries().Should().BeEmpty();
+
+        if (visibility == "none" && expectedAccess)
+        {
+            var savedUser = await db.Users.FindAsync(user.Id);
+            savedUser!.IsAdmin = false;
+            db.TeamPermissions.RemoveRange(db.TeamPermissions.Where(permission => permission.TeamId == team.Id));
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            (await controller.GetResource(nested.Id)).Result.Should().BeOfType<NotFoundObjectResult>();
+        }
+    }
+
+    [Theory]
+    [InlineData("inactive-parent")]
+    [InlineData("inactive-space")]
+    [InlineData("missing-parent")]
+    [InlineData("cycle")]
+    public async Task GetResource_rejects_invalid_ancestor_branches_even_for_site_administrators(string scenario)
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        var user = new User { IamId = "admin", Name = "Admin", IsAdmin = true };
+        var team = new Team { Name = "Facilities", Slug = "facilities" };
+        var space = new Space { Name = "Building", Slug = "building", TimeZoneId = "America/Los_Angeles" };
+        var root = new Resource
+        {
+            Name = "Root", NameKey = "ROOT", Slug = "root", Category = "room", Team = team,
+            Space = space, UpdatedByUser = user, PublicAccess = "availability",
+        };
+        var child = new Resource
+        {
+            Name = "Child", NameKey = "CHILD", Slug = "child", Category = "bench", Team = team,
+            Space = space, UpdatedByUser = user, ParentResource = root, PublicAccess = null,
+        };
+        db.Resources.AddRange(root, child);
+        await db.SaveChangesAsync();
+        if (scenario == "inactive-parent") root.IsActive = false;
+        if (scenario == "inactive-space") space.IsActive = false;
+        if (scenario == "missing-parent") child.ParentResourceId = int.MaxValue;
+        if (scenario == "cycle") root.ParentResourceId = child.Id;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var controller = new ResourcesController(db)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("ucdPersonIAMID", "admin")], "TestAuth")),
+                },
+            },
+        };
+
+        (await controller.GetResource(child.Id)).Result.Should().BeOfType<NotFoundObjectResult>();
+        db.ChangeTracker.Entries().Should().BeEmpty();
+    }
+
     [Fact]
     public async Task GetResources_filters_inherited_visibility_inactive_branches_and_nonreservable_leaves()
     {

@@ -169,61 +169,85 @@ function mockDialog() {
 }
 
 describe('reservation cancellation', () => {
-  it('keeps the reservation until confirmation, sends CSRF protection and removes it after success', async () => {
-    const restoreDialog = mockDialog();
-    mockUser();
-    let canceled = false;
-    let cancellationRequests = 0;
-    let csrfHeader: string | null = null;
-    server.use(
-      http.get('/api/reservations/upcoming', () =>
-        HttpResponse.json(canceled ? [] : [cancellationReservation])
-      ),
-      http.get('/api/antiforgery', () =>
-        HttpResponse.json({ requestToken: 'test-csrf-token' })
-      ),
-      http.post('/api/reservations/42/cancel', ({ request }) => {
-        cancellationRequests++;
-        csrfHeader = request.headers.get('RequestVerificationToken');
-        canceled = true;
-        return new HttpResponse(null, { status: 204 });
-      })
-    );
-    const { cleanup } = renderRoute({ initialPath: '/temp/reservations' });
-    try {
-      const trigger = await screen.findByRole('button', {
-        name: 'Cancel reservation',
-      });
-      await userEvent.click(trigger);
-      expect(
-        screen.getByRole('dialog', { name: 'Cancel reservation?' })
-      ).toHaveTextContent('Test instrument');
-      expect(
-        screen.getByRole('button', { name: 'Keep reservation' })
-      ).toHaveFocus();
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Keep reservation' })
+  it.each([false, true])(
+    'keeps the reservation until confirmation, sends CSRF protection and restores focus after success (other reservation: %s)',
+    async (hasOtherReservation) => {
+      const restoreDialog = mockDialog();
+      mockUser();
+      let canceled = false;
+      let cancellationRequests = 0;
+      let csrfHeader: string | null = null;
+      const otherReservations = hasOtherReservation
+        ? [
+            {
+              ...cancellationReservation,
+              id: 43,
+              resourceName: 'Other instrument',
+            },
+          ]
+        : [];
+      server.use(
+        http.get('/api/reservations/upcoming', () =>
+          HttpResponse.json(
+            canceled
+              ? otherReservations
+              : [cancellationReservation, ...otherReservations]
+          )
+        ),
+        http.get('/api/antiforgery', () =>
+          HttpResponse.json({ requestToken: 'test-csrf-token' })
+        ),
+        http.post('/api/reservations/42/cancel', ({ request }) => {
+          cancellationRequests++;
+          csrfHeader = request.headers.get('RequestVerificationToken');
+          canceled = true;
+          return new HttpResponse(null, { status: 204 });
+        })
       );
-      expect(cancellationRequests).toBe(0);
-      expect(trigger).toHaveFocus();
-      await userEvent.click(trigger);
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Confirm cancellation' })
-      );
-      expect(
-        await screen.findByText('Your reservation has been canceled.')
-      ).toBeInTheDocument();
-      expect(
-        await screen.findByText('You have no upcoming reservations.')
-      ).toBeInTheDocument();
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(cancellationRequests).toBe(1);
-      expect(csrfHeader).toBe('test-csrf-token');
-    } finally {
-      cleanup();
-      restoreDialog();
+      const { cleanup } = renderRoute({ initialPath: '/temp/reservations' });
+      try {
+        const [trigger] = await screen.findAllByRole('button', {
+          name: 'Cancel reservation',
+        });
+        await userEvent.click(trigger);
+        expect(
+          screen.getByRole('dialog', { name: 'Cancel reservation?' })
+        ).toHaveTextContent('Test instrument');
+        expect(
+          screen.getByRole('button', { name: 'Keep reservation' })
+        ).toHaveFocus();
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Keep reservation' })
+        );
+        expect(cancellationRequests).toBe(0);
+        expect(trigger).toHaveFocus();
+        await userEvent.click(trigger);
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Confirm cancellation' })
+        );
+        expect(
+          await screen.findByText('Your reservation has been canceled.')
+        ).toBeInTheDocument();
+        if (hasOtherReservation) {
+          expect(await screen.findByText('1 scheduled')).toBeInTheDocument();
+          expect(
+            screen.getByRole('heading', { name: 'Other instrument' })
+          ).toBeInTheDocument();
+        } else {
+          expect(
+            await screen.findByText('You have no upcoming reservations.')
+          ).toBeInTheDocument();
+        }
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Upcoming' })).toHaveFocus();
+        expect(cancellationRequests).toBe(1);
+        expect(csrfHeader).toBe('test-csrf-token');
+      } finally {
+        cleanup();
+        restoreDialog();
+      }
     }
-  });
+  );
 
   it('keeps the dialog and reservation when cancellation fails', async () => {
     const restoreDialog = mockDialog();

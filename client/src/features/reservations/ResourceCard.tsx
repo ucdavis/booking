@@ -19,14 +19,18 @@ const kindLabels: Record<string, string> = {
 };
 
 export function ResourceCard({ resource }: { resource: DirectoryResource }) {
-  const Icon = kindIcons[resource.category] ?? CubeIcon;
+  const Icon = Object.hasOwn(kindIcons, resource.category)
+    ? kindIcons[resource.category]
+    : CubeIcon;
 
   return (
     <article className="flex h-full flex-col rounded-sm border border-base-300 bg-base-200 p-5 shadow-sm">
       <div className="flex items-center gap-3">
         <div>
           <p className="text-xs font-semibold tracking-wide text-base-content/60 uppercase">
-            {kindLabels[resource.category] ?? resource.category}
+            {Object.hasOwn(kindLabels, resource.category)
+              ? kindLabels[resource.category]
+              : resource.category}
           </p>
           <h3 className="font-semibold text-primary">{resource.name}</h3>
         </div>

@@ -51,6 +51,34 @@ function mockUser() {
 }
 
 describe('resource directory', () => {
+  it.each(['__proto__', 'constructor', 'toString', 'Custom instrument'])(
+    'renders the custom category %s without using inherited category-map properties',
+    async (category) => {
+      mockUser();
+      server.use(
+        http.get('/api/resources', () =>
+          HttpResponse.json([{ ...resources[0], category }])
+        )
+      );
+      const { cleanup } = renderRoute({ initialPath: '/temp/resources' });
+      try {
+        expect(
+          await screen.findByText('1 resources found')
+        ).toBeInTheDocument();
+        expect(screen.getByText(category, { exact: true })).toBeInTheDocument();
+        expect(
+          screen.getByRole('heading', { name: 'Conference room' })
+        ).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Reserve' })).toHaveAttribute(
+          'href',
+          '/temp/resources/4'
+        );
+      } finally {
+        cleanup();
+      }
+    }
+  );
+
   it.each(['Room', 'Bench', 'Equipment'])(
     'filters %s categories from the editor alongside lowercase categories',
     async (category) => {

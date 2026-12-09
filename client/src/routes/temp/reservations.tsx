@@ -8,7 +8,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CancelReservationDialog } from '@/features/reservations/CancelReservationDialog.tsx';
 import {
   upcomingReservationsQueryOptions,
@@ -39,6 +39,7 @@ const reservationDateFormatter = new Intl.DateTimeFormat('en-US', {
 });
 
 function MyReservationsPage() {
+  const upcomingHeadingRef = useRef<HTMLHeadingElement>(null);
   const reservationsQuery = useQuery(upcomingReservationsQueryOptions());
   const reservations = reservationsQuery.data ?? [];
   const [reservationToCancel, setReservationToCancel] =
@@ -98,6 +99,8 @@ function MyReservationsPage() {
           <h2
             className="text-xl font-semibold text-primary"
             id="upcoming-heading"
+            ref={upcomingHeadingRef}
+            tabIndex={-1}
           >
             Upcoming
           </h2>
@@ -287,6 +290,7 @@ function MyReservationsPage() {
           onClose={() => setReservationToCancel(null)}
           onConfirm={() => cancellationMutation.mutate(reservationToCancel.id)}
           reservation={reservationToCancel}
+          restoreFocusRef={upcomingHeadingRef}
         />
       )}
     </main>
