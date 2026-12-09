@@ -51,6 +51,57 @@ function mockUser() {
 }
 
 describe('resource directory', () => {
+  it.each(['Room', 'Bench', 'Equipment'])(
+    'filters %s categories from the editor alongside lowercase categories',
+    async (category) => {
+      mockUser();
+      const categories = [
+        'Room',
+        'Bench',
+        'Equipment',
+        'room',
+        'bench',
+        'equipment',
+      ];
+      const mixedCaseResources = categories.map((value, index) => ({
+        ...resources[0],
+        category: value,
+        id: index + 20,
+        name: `${value} example`,
+      }));
+      server.use(
+        http.get('/api/resources', () => HttpResponse.json(mixedCaseResources))
+      );
+      const kind = category.toLowerCase();
+      const { cleanup } = renderRoute({
+        initialPath: `/temp/resources?kind=${kind}`,
+      });
+      try {
+        expect(
+          await screen.findByText('2 resources found')
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('heading', { name: `${category} example` })
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('heading', { name: `${kind} example` })
+        ).toBeInTheDocument();
+        await userEvent.selectOptions(
+          screen.getByLabelText('Resource type'),
+          'all'
+        );
+        expect(screen.getByText('6 resources found')).toBeInTheDocument();
+        await userEvent.selectOptions(
+          screen.getByLabelText('Resource type'),
+          kind
+        );
+        expect(screen.getByText('2 resources found')).toBeInTheDocument();
+      } finally {
+        cleanup();
+      }
+    }
+  );
+
   it('loads one list, uses numeric links and filters by building, type and search', async () => {
     mockUser();
     let requests = 0;

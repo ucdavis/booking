@@ -93,6 +93,23 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
                 Description = item.Description,
                 Capacity = item.Capacity,
                 IsReservable = item.IsReservable,
+                Children = dbContext.Resources
+                    .Where(child => child.ParentResourceId == item.Id && child.IsActive &&
+                        child.IsReservable && child.Space.IsActive)
+                    .OrderBy(child => child.Name).ThenBy(child => child.Id)
+                    .Select(child => new ResourceDirectoryResponse
+                    {
+                        Id = child.Id,
+                        Name = child.Name,
+                        Category = child.Category,
+                        SpaceId = child.SpaceId,
+                        Building = child.Space.Name,
+                        ParentName = item.Name,
+                        Description = child.Description,
+                        Capacity = child.Capacity,
+                        IsReservable = child.IsReservable,
+                        RequiresApproval = child.ApprovalMode == "manual",
+                    }).ToList(),
             })
             .SingleOrDefaultAsync(cancellationToken);
 

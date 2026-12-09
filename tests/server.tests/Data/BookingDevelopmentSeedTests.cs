@@ -17,6 +17,8 @@ public class BookingDevelopmentSeedTests
         db.ChangeTracker.Clear();
 
         (await db.Spaces.CountAsync()).Should().Be(3);
+        (await db.Spaces.Select(space => space.Slug).ToListAsync()).Should()
+            .BeEquivalentTo("demo-resnick", "demo-rmi", "hunt-hall");
         (await db.Resources.CountAsync()).Should().Be(12);
         (await db.ResourceConfigs.CountAsync()).Should().Be(12);
         (await db.TeamSpaces.CountAsync()).Should().Be(3);

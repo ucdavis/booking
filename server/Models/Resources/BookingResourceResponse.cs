@@ -9,4 +9,5 @@ public sealed class BookingResourceResponse
     public string? Description { get; init; }
     public int? Capacity { get; init; }
     public bool IsReservable { get; init; }
+    public List<ResourceDirectoryResponse> Children { get; init; } = [];
 }

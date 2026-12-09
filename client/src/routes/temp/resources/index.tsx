@@ -48,7 +48,7 @@ function ResourceDirectoryPage() {
 
         return (
           (building === 'all' || String(resource.spaceId) === building) &&
-          (kind === 'all' || resource.category === kind) &&
+          (kind === 'all' || resource.category.toLowerCase() === kind) &&
           searchableText.includes(search.trim().toLowerCase())
         );
       }),

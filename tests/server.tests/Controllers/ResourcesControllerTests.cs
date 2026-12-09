@@ -36,6 +36,7 @@ public class ResourcesControllerTests
         Create("Hidden child", hidden);
         var container = Create("B container", reservable: false, visibility: "details");
         var child = Create("C child", container);
+        Create("Inactive container child", container, active: false);
         var nested = Create("D nested", child);
         var inactiveBranch = Create("Inactive root", active: false);
         Create("Child under inactive root", inactiveBranch);
@@ -71,6 +72,20 @@ public class ResourcesControllerTests
         rows.Single(row => row.Id == container.Id).IsReservable.Should().BeFalse();
         rows.Single(row => row.Id == nested.Id).ParentName.Should().Be("C child");
         rows.Should().OnlyContain(row => row.Building == "Active building");
+
+        var detailResult = await controller.GetResource(container.Id);
+        var detail = detailResult.Result.Should().BeOfType<OkObjectResult>().Subject.Value.Should()
+            .BeOfType<BookingResourceResponse>().Subject;
+        detail.IsReservable.Should().BeFalse();
+        detail.Children.Select(resource => resource.Id).Should().Equal(child.Id);
+        var childSummary = detail.Children.Single();
+        childSummary.ParentName.Should().Be(container.Name);
+        childSummary.Name.Should().Be(child.Name);
+        childSummary.Building.Should().Be(space.Name);
+        childSummary.SpaceId.Should().Be(space.Id);
+        childSummary.Category.Should().Be("room");
+        childSummary.IsReservable.Should().BeTrue();
+        childSummary.RequiresApproval.Should().BeTrue();
         db.ChangeTracker.Entries().Should().BeEmpty();
     }
 
@@ -118,6 +133,7 @@ public class ResourcesControllerTests
             response.Capacity.Should().Be(20);
             response.Description.Should().Be("Meeting room");
             response.IsReservable.Should().BeTrue();
+            response.Children.Should().BeEmpty();
             (await controller.GetResource(int.MaxValue)).Result.Should().BeOfType<NotFoundObjectResult>();
         }
         else if (!userActive)

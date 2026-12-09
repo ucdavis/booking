@@ -10,9 +10,10 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { HttpError } from '@/lib/api.ts';
+import { ResourceCard } from '@/features/reservations/ResourceCard.tsx';
 import {
   bookingResourceQueryOptions,
-  type BookingResource,
+  type BookingResourceDetail,
 } from '@/queries/resources.ts';
 
 export const Route = createFileRoute('/temp/resources/$resourceId')({
@@ -98,7 +99,7 @@ function ResourceReservationPage() {
 function ResourceReservationContent({
   resource,
 }: {
-  resource: BookingResource;
+  resource: BookingResourceDetail;
 }) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -251,11 +252,30 @@ function ResourceReservationContent({
           </div>
         </header>
 
+        {resource.children.length > 0 && (
+          <section
+            aria-labelledby="child-resources-heading"
+            className="px-6 pt-8 sm:px-10 sm:pt-10"
+          >
+            <h2
+              className="text-2xl font-semibold text-primary"
+              id="child-resources-heading"
+            >
+              Reserve a child resource
+            </h2>
+            <p className="mt-2">
+              Choose a resource below to view its reservation calendar.
+            </p>
+            <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {resource.children.map((child) => (
+                <ResourceCard key={child.id} resource={child} />
+              ))}
+            </div>
+          </section>
+        )}
+
         {!resource.isReservable ? (
           <section className="px-6 py-8 sm:px-10 sm:py-10">
-            <h2 className="text-2xl font-semibold text-primary">
-              This resource cannot be reserved directly
-            </h2>
           </section>
         ) : (
           <div className="px-6 py-8 sm:px-10 sm:py-10">

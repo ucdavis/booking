@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
@@ -19,6 +20,7 @@ describe('resource detail numeric IDs', () => {
           building: 'Real building',
           capacity: 12,
           category: 'equipment',
+          children: [],
           description: 'Real resource description',
           id: 4,
           isReservable: true,
@@ -39,6 +41,71 @@ describe('resource detail numeric IDs', () => {
       expect(
         screen.getByText(/Availability shown here is sample data/)
       ).toBeInTheDocument();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('shows reservable child cards for a non-reservable parent and opens the selected child', async () => {
+    mockUser();
+    const children = ['Bench A', 'Bench B'].map((name, index) => ({
+      building: 'Resnick Center',
+      capacity: 1,
+      category: 'bench',
+      description: `Workspace ${name}`,
+      id: index + 5,
+      isReservable: true,
+      name,
+      parentName: 'Shared lab',
+      requiresApproval: false,
+      spaceId: 1,
+    }));
+    server.use(
+      http.get('/api/resources/4', () =>
+        HttpResponse.json({
+          building: 'Resnick Center',
+          capacity: 2,
+          category: 'room',
+          children,
+          description: 'A lab with two reservable benches',
+          id: 4,
+          isReservable: false,
+          name: 'Shared lab',
+        })
+      ),
+      http.get('/api/resources/5', () =>
+        HttpResponse.json({ ...children[0], children: [] })
+      )
+    );
+    const user = userEvent.setup();
+    const { cleanup } = renderRoute({ initialPath: '/temp/resources/4' });
+    try {
+      expect(
+        await screen.findByRole('heading', { name: 'Reserve a child resource' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Bench A' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Bench B' })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Select dates' })
+      ).not.toBeInTheDocument();
+      const links = screen.getAllByRole('link', {
+        name: 'Reserve',
+      });
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/temp/resources/5',
+        '/temp/resources/6',
+      ]);
+      await user.click(links[0]);
+      expect(
+        await screen.findByRole('heading', { name: 'Reserve this bench' })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Reserve a child resource' })
+      ).not.toBeInTheDocument();
     } finally {
       cleanup();
     }

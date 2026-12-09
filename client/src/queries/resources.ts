@@ -120,6 +120,10 @@ export type DirectoryResource = BookingResource & {
   spaceId: number;
 };
 
+export type BookingResourceDetail = BookingResource & {
+  children: DirectoryResource[];
+};
+
 export const resourceDirectoryQueryOptions = () =>
   queryOptions({
     queryFn: ({ signal }) =>
@@ -136,7 +140,7 @@ export const bookingResourceQueryOptions = (id: number) =>
   queryOptions({
     enabled: Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647,
     queryFn: ({ signal }) =>
-      fetchJson<BookingResource>(
+      fetchJson<BookingResourceDetail>(
         `/api/resources/${id}`,
         { cache: 'no-store' },
         signal

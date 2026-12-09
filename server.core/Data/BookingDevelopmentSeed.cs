@@ -178,8 +178,8 @@ internal static class BookingDevelopmentSeed
     private static readonly BuildingSeed[] Buildings =
     [
         new("hunt-hall", "Hunt Hall", "One Shields Avenue, Davis, CA 95616"),
-        new("resnick-center", "Resnick Center", "1142 Shields Drive, Davis, CA 95616"),
-        new("robert-mondavi-institute", "Robert Mondavi Institute", "392 Old Davis Road, Davis, CA 95616"),
+        new("demo-resnick", "Resnick Center", "1142 Shields Drive, Davis, CA 95616"),
+        new("demo-rmi", "Robert Mondavi Institute", "392 Old Davis Road, Davis, CA 95616"),
     ];
 
     private sealed record ResourceSeed
@@ -203,7 +203,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-1155",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Room 1155",
             Category = "Room",
             Description = "Flexible conference room with hybrid meeting technology.",
@@ -214,7 +214,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-1210",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Room 1210",
             Category = "Room",
             Description = "Small meeting room for team discussions and interviews.",
@@ -225,7 +225,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-lab-2215",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Teaching Lab 2215",
             Category = "Room",
             Description = "Teaching lab divided into independently reservable shared benches.",
@@ -237,7 +237,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-bench-a3",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Bench A3",
             Category = "Bench",
             Description = "Shared wet-lab bench with access to standard utilities.",
@@ -250,7 +250,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-bench-b1",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Bench B1",
             Category = "Bench",
             Description = "Shared wet-lab bench with balance and power access.",
@@ -285,7 +285,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "rmi-lab-12",
-            SpaceSlug = "robert-mondavi-institute",
+            SpaceSlug = "demo-rmi",
             Name = "Sensory Evaluation Lab",
             Category = "Room",
             Description = "Controlled sensory evaluation space for research sessions.",
@@ -297,7 +297,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "rmi-portable-projector",
-            SpaceSlug = "robert-mondavi-institute",
+            SpaceSlug = "demo-rmi",
             Name = "Portable Projector",
             Category = "Equipment",
             Description = "Portable projector kit for presentations and events.",
@@ -306,19 +306,19 @@ internal static class BookingDevelopmentSeed
         },
         new()
         {
-            Slug = "resnick-2210", SpaceSlug = "resnick-center", Name = "Room 2210",
+            Slug = "resnick-2210", SpaceSlug = "demo-resnick", Name = "Room 2210",
             Category = "Room", Capacity = 30, Floor = "Second floor", Description = "Classroom.",
             Features = [],
         },
         new()
         {
-            Slug = "resnick-2240", SpaceSlug = "resnick-center", Name = "Room 2240",
+            Slug = "resnick-2240", SpaceSlug = "demo-resnick", Name = "Room 2240",
             Category = "Room", Capacity = 8, Floor = "Second floor", Description = "Meeting room.",
             Features = [],
         },
         new()
         {
-            Slug = "resnick-3110", SpaceSlug = "resnick-center", Name = "Room 3110",
+            Slug = "resnick-3110", SpaceSlug = "demo-resnick", Name = "Room 3110",
             Category = "Room", Capacity = 6, Floor = "Third floor", Description = "Collaboration room.",
             Features = [],
         },
