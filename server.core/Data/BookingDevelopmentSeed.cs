@@ -24,10 +24,14 @@ internal static class BookingDevelopmentSeed
         {
             user = new User
             {
-                IamId = "sandbox-10002", Name = "Basic User", Email = "basic@example.test",
+                IamId = "sandbox-10002", Name = "Basic User", Email = "basic@example.test", Kerberos = "basic",
                 CreatedAt = CreatedAt, UpdatedAt = CreatedAt,
             };
             db.Users.Add(user);
+        }
+        else if (string.IsNullOrWhiteSpace(user.Kerberos))
+        {
+            user.Kerberos = "basic";
         }
 
         var team = await db.Teams.SingleOrDefaultAsync(team => team.Slug == TeamSlug, ct);
@@ -327,17 +331,17 @@ internal static class BookingDevelopmentSeed
     private sealed record ReservationSeed(Guid SubmissionKey, string ResourceSlug, string Purpose,
         DateTimeOffset Start, DateTimeOffset End, string Status);
 
-    // Preserve the prototype dates in Pacific time. "confirmed" maps to the database's "approved" status.
+    // Use 2027 dates in Pacific time. "confirmed" maps to the database's "approved" status.
     private static readonly ReservationSeed[] Reservations =
     [
         new(new Guid("bd8022da-85ad-4cf9-a509-000000000101"), "resnick-1155", "Project planning meeting",
-            new DateTimeOffset(2026, 9, 29, 10, 0, 0, TimeSpan.FromHours(-7)),
-            new DateTimeOffset(2026, 9, 29, 11, 30, 0, TimeSpan.FromHours(-7)), "approved"),
+            new DateTimeOffset(2027, 9, 29, 10, 0, 0, TimeSpan.FromHours(-7)),
+            new DateTimeOffset(2027, 9, 29, 11, 30, 0, TimeSpan.FromHours(-7)), "approved"),
         new(new Guid("bd8022da-85ad-4cf9-a509-000000000102"), "resnick-bench-a3", "Sample preparation",
-            new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.FromHours(-7)),
-            new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.FromHours(-7)), "pending"),
+            new DateTimeOffset(2027, 10, 1, 9, 0, 0, TimeSpan.FromHours(-7)),
+            new DateTimeOffset(2027, 10, 1, 12, 0, 0, TimeSpan.FromHours(-7)), "pending"),
         new(new Guid("bd8022da-85ad-4cf9-a509-000000000103"), "rmi-portable-projector", "Graduate research symposium",
-            new DateTimeOffset(2026, 10, 4, 13, 0, 0, TimeSpan.FromHours(-7)),
-            new DateTimeOffset(2026, 10, 4, 15, 0, 0, TimeSpan.FromHours(-7)), "approved"),
+            new DateTimeOffset(2027, 10, 4, 13, 0, 0, TimeSpan.FromHours(-7)),
+            new DateTimeOffset(2027, 10, 4, 15, 0, 0, TimeSpan.FromHours(-7)), "approved"),
     ];
 }
