@@ -104,7 +104,7 @@ function ResourceDirectoryPage() {
 
       <section aria-labelledby="results-heading" className="mt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-xl font-semibold text-primary" id="results-heading">{filteredResources.length} resources found</h2>
+          <h2 aria-atomic="true" aria-live="polite" className="text-xl font-semibold text-primary" id="results-heading">{filteredResources.length} resources found</h2>
           <p className="text-sm text-base-content/75">Availability is shown for today, September 24.</p>
         </div>
         {filteredResources.length > 0 ? (

@@ -128,7 +128,7 @@ function TempRoomPage() {
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {availableEquipment.map((equipment) => (
                     <li
-                      className="badge badge-outline border-primary-content/40 text-primary-content"
+                      className="badge badge-soft border-primary-content/40"
                       key={equipment}
                     >
                       {equipment}
@@ -233,7 +233,7 @@ function TempRoomPage() {
               <div className="mt-5 grid grid-cols-7 gap-1 text-center sm:gap-2">
                 {weekdays.map((day) => (
                   <span
-                    className="py-2 text-xs font-bold tracking-wide text-base-content/60 uppercase"
+                    className="py-2 text-xs font-bold tracking-wide text-base-content/70 uppercase"
                     key={day}
                   >
                     {day}

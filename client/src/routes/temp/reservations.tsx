@@ -103,7 +103,7 @@ function MyReservationsPage() {
                   </div>
                 </div>
                 <span
-                  className={`badge badge-lg ${reservation.status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}
+                  className={`badge badge-soft badge-lg ${reservation.status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}
                 >
                   {reservation.status}
                 </span>
@@ -189,7 +189,7 @@ function MyReservationsPage() {
         aria-labelledby="past-heading"
         className="mt-10 flex flex-wrap items-center gap-4 rounded-sm border border-dashed border-base-300 bg-base-200 px-6 py-8"
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-base-300/70 text-base-content/60">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-base-300/70 text-base-content/70">
           <ClockIcon aria-hidden="true" className="h-5 w-5" />
         </span>
         <div>

@@ -150,7 +150,7 @@ export function AddAdminUserDialog({
               {peopleQuery.isFetching ? 'Searching…' : 'Search'}
             </button>
           </div>
-          <p className="mt-2 text-sm text-base-content/60">
+          <p className="mt-2 text-sm text-base-content/70">
             Use the exact email address or ID. Names and partial matches are not
             searched.
           </p>
@@ -163,7 +163,7 @@ export function AddAdminUserDialog({
             </p>
           )}
           {submittedQuery && peopleQuery.isError && (
-            <p className="alert alert-error" role="alert">
+            <p className="alert alert-soft alert-error" role="alert">
               {peopleQuery.error instanceof HttpError &&
               peopleQuery.error.status === 403
                 ? 'You no longer have permission to manage site admin users.'
@@ -258,7 +258,7 @@ export function AddAdminUserDialog({
         </div>
 
         {addMutation.isError && (
-          <p className="alert alert-error mt-4" role="alert">
+          <p className="alert alert-soft alert-error mt-4" role="alert">
             {addMutation.error instanceof HttpError &&
             addMutation.error.status === 403
               ? 'You no longer have permission to manage site admin users.'

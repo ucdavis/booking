@@ -104,7 +104,7 @@ export function NotificationExample() {
 
       <div className="container mx-auto px-4 py-16">
         <header className="mx-auto mb-16 max-w-4xl text-center">
-          <div className="badge badge-primary badge-outline mb-4">
+          <div className="badge badge-soft badge-primary mb-4">
             Notification
           </div>
           <h1 className="mb-4 text-5xl font-bold">
@@ -135,7 +135,7 @@ export function NotificationExample() {
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="card bg-base-200 shadow-sm rounded-sm border border-base-300">
                   <div className="card-body">
-                    <div className="badge badge-primary badge-outline">
+                    <div className="badge badge-soft badge-primary">
                       1. Razor
                     </div>
                     <p className="text-sm text-base-content/80">
@@ -148,7 +148,7 @@ export function NotificationExample() {
 
                 <div className="card bg-base-200 shadow-sm rounded-sm border border-base-300">
                   <div className="card-body">
-                    <div className="badge badge-primary badge-outline">
+                    <div className="badge badge-soft badge-primary">
                       2. MJML
                     </div>
                     <p className="text-sm text-base-content/80">
@@ -160,7 +160,7 @@ export function NotificationExample() {
 
                 <div className="card bg-base-200 shadow-sm rounded-sm border border-base-300">
                   <div className="card-body">
-                    <div className="badge badge-primary badge-outline">
+                    <div className="badge badge-soft badge-primary">
                       3. SMTP
                     </div>
                     <p className="text-sm text-base-content/80">
@@ -200,7 +200,7 @@ export function NotificationExample() {
                 </div>
               </div>
 
-              <div className="alert alert-info">
+              <div className="alert alert-soft alert-info">
                 <span>
                   The Docker sandbox captures email in its local Mailpit inbox.
                   Other development setups use your configured SMTP server.
@@ -218,10 +218,10 @@ export function NotificationExample() {
                 The API route is development-only. If the recipient field stays
                 empty, the backend falls back to your current sign-in.
               </p>
-              <div className="alert alert-info mt-2">
+              <div className="alert alert-soft alert-info mt-2">
                 <span>
                   Current user:
-                  <span className="ml-2 badge badge-outline">
+                  <span className="ml-2 badge badge-soft">
                     {user.email || 'no email claim found'}
                   </span>
                 </span>
@@ -293,7 +293,7 @@ export function NotificationExample() {
                                   .join(', ')}
                               </p>
                             ) : (
-                              <p className="label text-base-content/60">
+                              <p className="label text-base-content/70">
                                 Keep this brief and focused while you validate
                                 the template output.
                               </p>
@@ -308,20 +308,24 @@ export function NotificationExample() {
                 </form.AppForm>
               </form>
 
-              {sendNotificationMutation.isSuccess ? (
-                <div className="alert alert-success mt-6">
-                  <span>
-                    Notification email sent to{' '}
-                    <strong>{sendNotificationMutation.data.to}</strong>.
-                  </span>
-                </div>
-              ) : null}
+              <div aria-atomic="true" role="status">
+                {sendNotificationMutation.isSuccess ? (
+                  <div className="alert alert-soft alert-success mt-6">
+                    <span>
+                      Notification email sent to{' '}
+                      <strong>{sendNotificationMutation.data.to}</strong>.
+                    </span>
+                  </div>
+                ) : null}
+              </div>
 
-              {errorMessage ? (
-                <div className="alert alert-error mt-6">
-                  <span>{errorMessage}</span>
-                </div>
-              ) : null}
+              <div aria-atomic="true" role="alert">
+                {errorMessage ? (
+                  <div className="alert alert-soft alert-error mt-6">
+                    <span>{errorMessage}</span>
+                  </div>
+                ) : null}
+              </div>
 
               <div className="divider my-8">Table template example</div>
 
@@ -354,20 +358,24 @@ export function NotificationExample() {
                 </div>
               </div>
 
-              {sendTableNotificationMutation.isSuccess ? (
-                <div className="alert alert-success mt-6">
-                  <span>
-                    Table example email sent to{' '}
-                    <strong>{sendTableNotificationMutation.data.to}</strong>.
-                  </span>
-                </div>
-              ) : null}
+              <div aria-atomic="true" role="status">
+                {sendTableNotificationMutation.isSuccess ? (
+                  <div className="alert alert-soft alert-success mt-6">
+                    <span>
+                      Table example email sent to{' '}
+                      <strong>{sendTableNotificationMutation.data.to}</strong>.
+                    </span>
+                  </div>
+                ) : null}
+              </div>
 
-              {tableErrorMessage ? (
-                <div className="alert alert-error mt-6">
-                  <span>{tableErrorMessage}</span>
-                </div>
-              ) : null}
+              <div aria-atomic="true" role="alert">
+                {tableErrorMessage ? (
+                  <div className="alert alert-soft alert-error mt-6">
+                    <span>{tableErrorMessage}</span>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </article>
         </section>

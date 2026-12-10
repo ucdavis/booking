@@ -120,7 +120,7 @@ function SiteAdminTeamsPage() {
               sorting: [{ desc: false, id: 'name' }],
             }}
             tableActions={
-              <p className="text-sm text-base-content/60">
+              <p className="text-sm text-base-content/70">
                 {teamsQuery.data.length}{' '}
                 {teamsQuery.data.length === 1 ? 'team' : 'teams'}
               </p>

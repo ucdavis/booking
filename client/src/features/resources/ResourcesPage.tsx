@@ -98,7 +98,7 @@ export function ResourcesPage({ teamSlug }: { teamSlug: string }) {
             Loading resources…
           </p>
         ) : resourcesQuery.isError ? (
-          <div className="alert alert-error mt-6" role="alert">
+          <div className="alert alert-soft alert-error mt-6" role="alert">
             <span>We could not load these resources.</span>
             <button
               className="btn btn-sm"
@@ -161,7 +161,7 @@ export function ResourcesPage({ teamSlug }: { teamSlug: string }) {
                     <td>{resource.capacity ?? '—'}</td>
                     <td>
                       <span
-                        className={`badge badge-sm ${resource.isActive ? 'badge-success' : 'badge-neutral'}`}
+                        className={`badge badge-soft badge-sm ${resource.isActive ? 'badge-success' : 'badge-neutral'}`}
                       >
                         {resource.isActive ? 'Active' : 'Inactive'}
                       </span>

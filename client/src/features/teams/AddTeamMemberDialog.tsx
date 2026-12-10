@@ -226,7 +226,7 @@ export function AddTeamMemberDialog({
               {peopleQuery.isFetching ? 'Searching…' : 'Search'}
             </button>
           </div>
-          <p className="mt-2 text-sm text-base-content/60">
+          <p className="mt-2 text-sm text-base-content/70">
             Use the exact email address or ID. Names and partial matches are not
             searched.
           </p>
@@ -239,7 +239,7 @@ export function AddTeamMemberDialog({
             </p>
           )}
           {submittedQuery && peopleQuery.isError && (
-            <p className="alert alert-error" role="alert">
+            <p className="alert alert-soft alert-error" role="alert">
               We could not search for that person. Please try again.
             </p>
           )}
@@ -347,7 +347,7 @@ export function AddTeamMemberDialog({
         </form>
 
         {addMutation.isError && (
-          <p className="alert alert-error mt-4" role="alert">
+          <p className="alert alert-soft alert-error mt-4" role="alert">
             {addError}
           </p>
         )}
