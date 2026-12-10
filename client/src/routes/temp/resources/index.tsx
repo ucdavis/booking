@@ -148,6 +148,8 @@ function ResourceDirectoryPage() {
       <section aria-labelledby="results-heading" className="mt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2
+            aria-atomic="true"
+            aria-live="polite"
             className="text-xl font-semibold text-primary"
             id="results-heading"
           >
@@ -164,7 +166,7 @@ function ResourceDirectoryPage() {
             Loading resources…
           </p>
         ) : resourcesQuery.isError ? (
-          <div className="alert alert-error mt-5" role="alert">
+          <div className="alert alert-soft alert-error mt-5" role="alert">
             <span>We could not load resources.</span>
             <button
               className="btn btn-sm"

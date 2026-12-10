@@ -47,6 +47,7 @@ describe('notification route', () => {
           /server\/Examples\/Notifications\/Views\/DefaultNotification_mjml\.cshtml/
         )
       ).toBeInTheDocument();
+      const statusRegions = screen.getAllByRole('status');
 
       fireEvent.input(screen.getByPlaceholderText('Enter subject'), {
         target: { value: 'Client test subject' },
@@ -65,9 +66,12 @@ describe('notification route', () => {
         screen.getByRole('button', { name: 'Send Notification Email' })
       );
 
-      expect(
-        await screen.findByText('preview@example.com')
-      ).toBeInTheDocument();
+      const confirmation = await screen.findByText('preview@example.com');
+      expect(statusRegions).toContain(confirmation.closest('[role="status"]'));
+      expect(confirmation.closest('[role="status"]')).toHaveAttribute(
+        'aria-atomic',
+        'true'
+      );
       expect(postedBody).toMatchObject({
         header: 'Client test header',
         message: 'Client test message',
@@ -162,16 +166,16 @@ describe('notification route', () => {
       await screen.findByText(
         'Razor templates, MJML, and SMTP in one shared flow'
       );
+      const alertRegions = screen.getAllByRole('alert');
 
       fireEvent.click(
         screen.getByRole('button', { name: 'Send Notification Email' })
       );
 
-      expect(
-        await screen.findByText(
-          'The notification endpoint is only available in development.'
-        )
-      ).toBeInTheDocument();
+      const error = await screen.findByText(
+        'The notification endpoint is only available in development.'
+      );
+      expect(alertRegions).toContain(error.closest('[role="alert"]'));
     } finally {
       cleanup();
     }
@@ -201,14 +205,16 @@ describe('notification route', () => {
       await screen.findByText(
         'Razor templates, MJML, and SMTP in one shared flow'
       );
+      const statusRegions = screen.getAllByRole('status');
 
       fireEvent.click(
         screen.getByRole('button', { name: 'Send Table Example Email' })
       );
 
-      expect(
-        await screen.findByText(/table example email sent to/i)
-      ).toBeInTheDocument();
+      const confirmation = await screen.findByText(
+        /table example email sent to/i
+      );
+      expect(statusRegions).toContain(confirmation.closest('[role="status"]'));
       expect(postedBody).toMatchObject({
         header: 'Five-row statement example',
         subject: 'Table notification example',
@@ -242,6 +248,48 @@ describe('notification route', () => {
           title: 'QA pass',
         },
       ]);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('announces table notification errors in an existing alert region', async () => {
+    server.use(
+      http.get('/api/user/me', () =>
+        HttpResponse.json({
+          email: 'signed-in@example.com',
+          id: 'user-1',
+          name: 'Taylor',
+          roles: [],
+        })
+      ),
+      http.post(
+        '/api/notification/table',
+        () =>
+          new HttpResponse('The table notification could not be sent.', {
+            status: 404,
+          })
+      )
+    );
+
+    const { cleanup } = renderRoute({ initialPath: '/notification' });
+    try {
+      await screen.findByText(
+        'Razor templates, MJML, and SMTP in one shared flow'
+      );
+      const alertRegions = screen.getAllByRole('alert');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Send Table Example Email' })
+      );
+
+      const error = await screen.findByText(
+        'The table notification could not be sent.'
+      );
+      expect(alertRegions).toContain(error.closest('[role="alert"]'));
+      expect(error.closest('[role="alert"]')).toHaveAttribute(
+        'aria-atomic',
+        'true'
+      );
     } finally {
       cleanup();
     }

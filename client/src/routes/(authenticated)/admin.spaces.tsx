@@ -145,7 +145,7 @@ function SiteAdminSpacesPage() {
       </div>
 
       {notice && (
-        <p className="alert alert-success mt-6" role="status">
+        <p className="alert alert-soft alert-success mt-6" role="status">
           {notice}
         </p>
       )}
@@ -183,7 +183,7 @@ function SiteAdminSpacesPage() {
               sorting: [{ desc: false, id: 'name' }],
             }}
             tableActions={
-              <p className="text-sm text-base-content/60">
+              <p className="text-sm text-base-content/70">
                 {spacesQuery.data.length}{' '}
                 {spacesQuery.data.length === 1 ? 'space' : 'spaces'}
               </p>

@@ -471,7 +471,7 @@ export function ResourceEditor({
               {!baseline && (
                 <section aria-label="Resource setup" className="max-w-3xl">
                   {options.spaces.length === 0 && (
-                    <p className="alert alert-warning mb-4" role="status">
+                    <p className="alert alert-soft alert-warning mb-4" role="status">
                       No active locations are available for this team. A
                       location must be made available to the team before a
                       resource can be created.
@@ -1083,7 +1083,6 @@ export function ResourceEditor({
                       {(field) => (
                         <FormBuilder
                           disabled={isSaving || isSubmitting}
-                          embedded
                           onChange={field.handleChange}
                           value={field.state.value}
                         />

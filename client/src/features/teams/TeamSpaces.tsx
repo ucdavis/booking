@@ -182,7 +182,7 @@ export function TeamSpaces({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{space.name}</span>
                 {!space.isActive && (
-                  <span className="badge badge-neutral">Inactive</span>
+                  <span className="badge badge-soft badge-neutral">Inactive</span>
                 )}
                 {canAttach && (
                   <button
@@ -264,7 +264,7 @@ export function TeamSpaces({
       )}
       {unlinkMutation.isError &&
         confirmationResourceCount(unlinkMutation.error) === undefined && (
-          <p className="alert alert-error mt-5" role="alert">
+          <p className="alert alert-soft alert-error mt-5" role="alert">
             {unlinkMutation.error instanceof HttpError &&
             unlinkMutation.error.status === 403
               ? 'Only site administrators can unlink spaces. Your permissions may have changed.'
@@ -382,7 +382,7 @@ export function TeamSpaces({
             </p>
           ) : null}
           {attachMutation.isError && (
-            <p className="alert alert-error mt-4" role="alert">
+            <p className="alert alert-soft alert-error mt-4" role="alert">
               {attachMutation.error instanceof HttpError &&
               attachMutation.error.status === 403
                 ? 'Only site administrators can attach spaces. Your permissions may have changed.'

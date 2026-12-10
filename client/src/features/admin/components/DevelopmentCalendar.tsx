@@ -230,7 +230,7 @@ export function DevelopmentCalendar() {
                 </p>
               )}
               {meeting.error && (
-                <p className="alert alert-error" role="alert">
+                <p className="alert alert-soft alert-error" role="alert">
                   {calendarErrorMessage(meeting.error)}
                 </p>
               )}

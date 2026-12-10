@@ -246,7 +246,7 @@ export function CreateTeamDialog({
           </div>
 
           {createMutation.isError && (
-            <p className="alert alert-error mt-5" role="alert">
+            <p className="alert alert-soft alert-error mt-5" role="alert">
               {errorMessage}
             </p>
           )}

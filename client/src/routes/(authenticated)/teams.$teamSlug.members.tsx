@@ -251,7 +251,7 @@ function TeamMembersPage() {
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
             {row.original.roles.map((role) => (
-              <span className="badge badge-outline badge-sm" key={role}>
+              <span className="badge badge-soft badge-sm" key={role}>
                 {teamRoleLabels[role]}
               </span>
             ))}
@@ -264,7 +264,7 @@ function TeamMembersPage() {
         accessorKey: 'isActive',
         cell: ({ row }) => (
           <span
-            className={`badge badge-sm ${row.original.isActive ? 'badge-success' : 'badge-neutral'}`}
+            className={`badge badge-soft badge-sm ${row.original.isActive ? 'badge-success' : 'badge-neutral'}`}
           >
             {row.original.isActive ? 'Active' : 'Inactive'}
           </span>
@@ -275,7 +275,7 @@ function TeamMembersPage() {
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
             {isCurrentUser(row.original) && (
-              <span className="badge badge-outline self-center">You</span>
+              <span className="badge badge-soft self-center">You</span>
             )}
             <button
               aria-label={`Manage roles for ${row.original.name}`}
@@ -349,7 +349,7 @@ function TeamMembersPage() {
       </div>
 
       {notice && (
-        <p className="alert alert-success mt-6" role="status">
+        <p className="alert alert-soft alert-success mt-6" role="status">
           {notice}
         </p>
       )}
@@ -416,7 +416,7 @@ function TeamMembersPage() {
                 sorting: [{ desc: false, id: 'name' }],
               }}
               tableActions={
-                <p className="text-sm text-base-content/60">
+                <p className="text-sm text-base-content/70">
                   {membersQuery.data.length}{' '}
                   {membersQuery.data.length === 1 ? 'member' : 'members'}
                 </p>

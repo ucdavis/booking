@@ -86,7 +86,7 @@ export function TeamPaymentsSettings({
         )}
       </div>
       {isAccessDenied ? (
-        <p className="alert alert-warning mt-5" role="alert">
+        <p className="alert alert-soft alert-warning mt-5" role="alert">
           Your access to these payments settings has changed. Reopen the team to
           check your permissions.
         </p>
@@ -146,7 +146,7 @@ export function TeamPaymentsSettings({
               </dl>
             </>
           ) : (
-            <p className="alert alert-warning mt-5" role="alert">
+            <p className="alert alert-soft alert-warning mt-5" role="alert">
               We could not load the payments settings. Please try again.
             </p>
           )}

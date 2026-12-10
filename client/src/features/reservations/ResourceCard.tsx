@@ -27,7 +27,7 @@ export function ResourceCard({ resource }: { resource: DirectoryResource }) {
     <article className="flex h-full flex-col rounded-sm border border-base-300 bg-base-200 p-5 shadow-sm">
       <div className="flex items-center gap-3">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-base-content/60 uppercase">
+          <p className="text-xs font-semibold tracking-wide text-base-content/70 uppercase">
             {Object.hasOwn(kindLabels, resource.category)
               ? kindLabels[resource.category]
               : resource.category}
@@ -68,12 +68,12 @@ export function ResourceCard({ resource }: { resource: DirectoryResource }) {
       <div className="flex items-center justify-between gap-3 pt-5">
         <div className="flex flex-wrap gap-1.5">
           {!resource.isReservable && (
-            <span className="badge badge-neutral badge-sm">
+            <span className="badge badge-soft badge-neutral badge-sm">
               Reserve child resources
             </span>
           )}
           {resource.requiresApproval && (
-            <span className="badge badge-neutral badge-sm">
+            <span className="badge badge-soft badge-neutral badge-sm">
               Approval needed
             </span>
           )}

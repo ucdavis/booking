@@ -301,7 +301,7 @@ export function FormPreview({
         <form.Subscribe selector={(state) => state.values.answers}>
           {(answers) =>
             validatedAnswers === answers && (
-              <p className="alert alert-success" role="status">
+              <p className="alert alert-soft alert-success" role="status">
                 Preview passes validation. No responses have been saved.
               </p>
             )

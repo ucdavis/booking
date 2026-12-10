@@ -72,7 +72,7 @@ function SiteAdminUsersPage() {
         accessorKey: 'isActive',
         cell: ({ row }) => (
           <span
-            className={`badge badge-sm ${row.original.isActive ? 'badge-success' : 'badge-neutral'}`}
+            className={`badge badge-soft badge-sm ${row.original.isActive ? 'badge-success' : 'badge-neutral'}`}
           >
             {row.original.isActive ? 'Active' : 'Inactive'}
           </span>
@@ -82,7 +82,7 @@ function SiteAdminUsersPage() {
       {
         cell: ({ row }) =>
           isCurrentUser(row.original) ? (
-            <span className="badge badge-outline">You</span>
+            <span className="badge badge-soft">You</span>
           ) : (
             <button
               aria-label={`Remove admin access for ${row.original.name}`}
@@ -149,7 +149,7 @@ function SiteAdminUsersPage() {
       </div>
 
       {notice && (
-        <p className="alert alert-success mt-6" role="status">
+        <p className="alert alert-soft alert-success mt-6" role="status">
           {notice}
         </p>
       )}
@@ -212,7 +212,7 @@ function SiteAdminUsersPage() {
                 sorting: [{ desc: false, id: 'name' }],
               }}
               tableActions={
-                <p className="text-sm text-base-content/60">
+                <p className="text-sm text-base-content/70">
                   {usersQuery.data.length} admin{' '}
                   {usersQuery.data.length === 1 ? 'user' : 'users'}
                 </p>
