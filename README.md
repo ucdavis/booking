@@ -6,11 +6,11 @@ Booking is a UC Davis application built from [web-app-template](https://github.c
 
 - Repository: [ucdavis/booking](https://github.com/ucdavis/booking).
 - Local development uses a dedicated `booking_devcontainer` SQL container on `127.0.0.1:14335`, with database `Booking`.
-- To run before Entra is configured, copy `server/.env.example` to `server/.env` and set `Auth__UseLocal="true"`. Set `DevelopmentData__SeedOnStartup="true"` to load the sample weather records.
+- To run before Entra is configured, copy `server/.env.example` to `server/.env` and set `Auth__UseLocal="true"`.
 - Test targets `rg-booking-test` using `APP_NAME=booking` and the shared `DefaultPlan2` plan. Its public URL is https://booking-test.ucdavis.edu.
 - Production targets `rg-booking-prod` using `APP_NAME=booking` and the shared `Nibbler` plan. Its public URL is https://booking.ucdavis.edu.
 - Pushes and pull requests run validation. Automatic test deployment is enabled with `AZURE_TEST_READY=true`.
-- The starter's sample routes, weather schema, and notification examples remain as development references. Replace them as Booking's application features are implemented. Application roles still use the starter's sample policy in `UserService.cs`.
+- The starter's sample form/style routes and notification examples remain as development references. Replace them as Booking's application features are implemented. Application roles still use the starter's sample policy in `UserService.cs`.
 - GA4, SMTP, and external telemetry are not configured.
 
 See [the customization guide](README.customization.md) for the remaining setup steps.
@@ -37,11 +37,11 @@ docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml
 
 Use a distinct `SANDBOX_PROJECT` for every checkout and different app and inbox ports for sandboxes running concurrently. Keep these same values for every command that manages this sandbox, including in a new terminal. Compose rejects an unset or empty `SANDBOX_PROJECT`. See [multiple sandboxes](docs/SANDBOX.md#ports-and-multiple-sandboxes) for a second worktree example.
 
-Open [the sandbox](http://localhost:5280) and choose **Sign in as Sample User**. The image builds the current checkout's React app and .NET server. SQL Server starts first, then the app applies migrations and seeds ten weather records dated January 1–10, 2025. No host Node, .NET, `.env`, Entra registration, or SMTP account is needed. The first build needs internet access to download images and dependencies.
+Open [the sandbox](http://localhost:5280) and choose **Sign in as Basic User**. The image builds the current checkout's React app and .NET server. SQL Server starts first, then the app applies migrations. No host Node, .NET, `.env`, Entra registration, or SMTP account is needed. The first build needs internet access to download images and dependencies.
 
-The [local inbox](http://localhost:8025) captures mail from the Notification page. Use **Basic User** at [local sign-in](http://localhost:5280/login) to test the weather API's `403` response, or sign out there. Sample User and Basic User have fixed identities and claims. The **Sign in as a person** option accepts an exact email, IAM ID, or Kerberos ID, checking `Users` before Rosetta.
+The [local inbox](http://localhost:8025) captures mail from the Notification page. Use **Basic User** at [local sign-in](http://localhost:5280/login) to test local authentication, or sign out there. Sample User and Basic User have fixed identities and claims. The **Sign in as a person** option accepts an exact email, IAM ID, or Kerberos ID, checking `Users` before Rosetta.
 
-Restarting preserves database changes. To return to the original fixtures, remove this sandbox's containers and volumes, then start it again:
+Restarting preserves database changes. To reset the database, remove this sandbox's containers and volumes, then start it again:
 
 ```bash
 docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml down --volumes
@@ -152,7 +152,15 @@ In development, the frontend runs from **http://localhost:5173** and proxies bac
 
 The backend requires a SQL Server connection string.
 
-Startup always applies migrations. Sample weather data is inserted only when `DevelopmentData__SeedOnStartup=true`, and only if the weather table is empty. The Docker sandbox sets this flag. For ordinary development, opt in through `server/.env` when you want the sample records.
+Startup always applies migrations in every environment. Booking demo seeding runs only when the environment is `Development` and `DevelopmentData__SeedOnStartup=true`; the Docker sandbox enables both by default. Seeding is skipped in every other environment, even if that flag is enabled. `server.core/Data/BookingDevelopmentSeed.cs` adds missing records without overwriting existing profiles, roles, catalog edits, or reservations, except to fill in Basic User’s missing Kerberos ID (`basic`).
+
+The booking seeds contain three buildings, twelve resources, and three reservations. These combine the nine resources in the frontend booking mock data with the three additional rooms from the building mockup; the overlapping Room 1155 and Room 1210 records are seeded once. The central mock dataset supplies the building addresses. Display-only building counts and static availability messages are not stored as facts. Floor, equipment features, and the training flag are stored in resource configuration JSON; the training flag is descriptive metadata, not an enforced training policy.
+
+The seed uses the demo building identifiers `demo-resnick` and `demo-rmi`, plus `hunt-hall`. A fresh database receives twelve resources and twelve published resource configurations; subsequent seed runs preserve those records and their configuration history.
+
+The seeds also create the `Demo Booking` team, its building links, and Basic User (`sandbox-10002`, `basic@example.test`, Kerberos `basic`) if missing. A missing membership grants Basic User administration of that demo team, without granting site administration; existing profiles and membership roles are preserved. Every new resource gets a published configuration with a Purpose field and the mockup's 8 AM–5 PM hours. Reservations belong to Basic User and use September/October 2027 dates in Pacific time, mapping `confirmed` to the database's `approved` status. Seeding does not send notifications, create calendar events, or call payment services.
+
+The frontend mock pages remain unchanged and still use their local data. Automated-test fixtures remain separate. To populate a database, the application must be started with sample seeding enabled; generating or building this code does not seed anything.
 
 - Outside DevContainer, the default development connection points to the SQL Server container published on `localhost:14335`.
 - Inside DevContainer, `devcontainer.json` overrides `DB_CONNECTION` to use the internal Docker hostname `sql:1433`.
@@ -190,11 +198,30 @@ To grant yourself or other users admin status during development, add a comma-se
 DevelopmentData__AdminIamIds="123456789,987654321"
 ```
 
-Restart the backend and sign in again. In the `Development` environment, a matching IAM ID sets `Users.IsAdmin` to `true` when the user record is created or updated at login. The record does not need to exist beforehand. Matching uses complete, case-sensitive IAM IDs; surrounding spaces and empty entries are ignored. This setting is independent of sample-data seeding and is ignored outside Development. It leaves `IsActive` and other users' admin flags unchanged. Removing an ID or clearing the setting does not revoke an admin flag already saved in the database.
+Restart the backend and sign in again. In the `Development` environment, a matching IAM ID sets `Users.IsAdmin` to `true` when the user record is created or updated at login. The record does not need to exist beforehand. Matching uses complete, case-sensitive IAM IDs; surrounding spaces and empty entries are ignored. This setting is ignored outside Development. It leaves `IsActive` and other users' admin flags unchanged. Removing an ID or clearing the setting does not revoke an admin flag already saved in the database.
 
 For local sandbox users, the IAM IDs are `sandbox-10001` (Sample User) and `sandbox-10002` (Basic User). This setting updates the database admin flag; the template's fixed `User` and `SampleRole` claims stay unchanged. The Docker sandbox excludes host `.env` files, so pass `DevelopmentData__AdminIamIds` to the app container's environment when using Docker.
 
+For local development and hosted calendar connections in Site administration,
+see [Graph authentication, token persistence, and calendar access](docs/GRAPH-DEVELOPMENT.md).
+An approved Web redirect URI and IT-authorized account are required before its first sign-in.
+Test meetings with email invitations are available to site administrators when the
+backend environment is named `Development` or `test`; they are hidden and blocked
+in `prod`. The UI follows the backend environment regardless of the frontend build
+mode, with no additional feature flag.
+
 ### Key Vault secrets
+
+Graph reads its client secret directly from the environment Key Vault under the
+fixed name `azure-client-secret`, including in local Development. Calendar IDs
+use Booking's existing `Auth__TenantId` and `Auth__ClientId`. There are no separate
+Graph ID overrides. Set the GitHub Environment variable
+`GRAPH__REDIRECT_URI`; deployment maps it to `Graph__RedirectUri`. No client secret
+or vault reference is passed through GitHub. Each calendar operation reads the
+latest credential, so rotation needs no app deployment or restart. The hosted MSAL
+cache is saved separately in `graph-calendar-token-cache`, created by the app after
+verified sign-in; local Development keeps the token cache in files. See
+[Graph credential setup](docs/GRAPH-DEVELOPMENT.md#hosted-setup-and-rotation).
 
 `ISecretsService` provides asynchronous reads and writes by secret name. Configure
 `Azure__KeyVaultUrl` when the service is needed. Azure deployment creates a vault in
@@ -211,7 +238,8 @@ Azure__KeyVaultUrl="https://<test-vault-name>.vault.azure.net/"
 An operator must grant your user or developer security group **Key Vault Secrets Officer**
 on the test vault for reads and writes. See [local development access](infrastructure/azure/README.md#local-development-access)
 for setup. The service uses `DefaultAzureCredential` to authenticate with your Azure CLI
-login locally and managed identity in Azure.
+login locally. Hosted environments explicitly use `ManagedIdentityCredential`.
+Calendar credentials and legacy `Azure__*` credentials do not change vault authentication.
 
 Local sign-in and unrelated features, including the Docker sandbox, can run without
 Key Vault settings because the client is created on demand. The sandbox does not inherit
@@ -356,7 +384,7 @@ The VS Code flow intentionally uses the `http-cli` launch profile instead of the
 4. Frontend API calls automatically include the authentication cookie
 5. Backend validates the cookie for protected endpoints
 
-After sign-in, `/login?returnUrl=...` accepts only local paths such as `/fetch?sort=date`. Missing or external destinations fall back to `/`.
+After sign-in, `/login?returnUrl=...` accepts only local paths such as `/me?example=1`. Missing or external destinations fall back to `/`.
 
 ## Testing
 

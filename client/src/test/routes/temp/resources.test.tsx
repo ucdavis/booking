@@ -17,6 +17,34 @@ beforeEach(() => {
         name: 'Viewer',
         roles: [],
       })
+    ),
+    http.get('/api/resources', () =>
+      HttpResponse.json([
+        {
+          building: 'Hunt Hall',
+          capacity: 12,
+          category: 'room',
+          description: 'Meeting space',
+          id: 4,
+          isReservable: true,
+          name: 'Conference room',
+          parentName: null,
+          requiresApproval: false,
+          spaceId: 1,
+        },
+        {
+          building: 'Resnick Center',
+          capacity: 1,
+          category: 'equipment',
+          description: 'Lab instrument',
+          id: 5,
+          isReservable: true,
+          name: 'Test instrument',
+          parentName: null,
+          requiresApproval: true,
+          spaceId: 2,
+        },
+      ])
     )
   );
 });
@@ -39,7 +67,7 @@ describe('resource directory announcements', () => {
     const unfilteredCount = results.textContent;
 
     const search = screen.getByRole('searchbox', {
-      name: 'Resource or feature',
+      name: 'Resource or location',
     });
     await user.type(search, 'no-matching-resource');
 

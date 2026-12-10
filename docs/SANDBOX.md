@@ -11,17 +11,16 @@ docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml
 docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml logs --tail=100 app
 ```
 
-The app health check at `/health` verifies SQL connectivity after migrations and seeding finish. Compose waits for SQL and Mailpit health before starting the app.
+The app health check at `/health` verifies SQL connectivity after migrations finish. Compose waits for SQL and Mailpit health before starting the app.
 
 Try these flows:
 
 1. Sign in as Basic User and request `/api/user/me` to check the local identity.
-2. Request `/api/weatherforecast`. It returns `403` because Basic User lacks `SampleRole`.
-3. Visit `/login` and use **Sign in as a person** with `FAKE000055` to check the seeded site administrator's access.
-4. If Entra is configured, use **Continue to normal login** to test the usual sign-in flow and its return URL. The button is disabled in an offline sandbox without Entra configuration.
-5. Visit `/login` and sign out. `/api/user/me` returns `401`. The public `/about` page still opens.
+2. Visit `/login` and use **Sign in as a person** with an existing user or a Rosetta-resolvable campus identity.
+3. If Entra is configured, use **Continue to normal login** to test the usual sign-in flow and its return URL. The button is disabled in an offline sandbox without Entra configuration.
+4. Visit `/login` and sign out. `/api/user/me` returns `401`. The public `/about` page still opens.
 
-Basic User has ID `sandbox-basic`, email `basic@example.test`, IAM ID `sandbox-10002`, and only `User`. The Sample User persona remains available to automated tests but has no button on the sign-in page. Their claims and roles are fixed; each login creates or updates the matching `Users` row by IAM ID, including profile details and login timestamps. Extend `LocalAuthentication.cs` when adding application roles, and `DbInitializer.cs` when adding fixtures.
+Basic User has ID `sandbox-basic`, email `basic@example.test`, IAM ID `sandbox-10002`, and only `User`. The Sample User persona remains available to automated tests but has no button on the sign-in page. Their claims and roles are fixed; each login creates or updates the matching `Users` row by IAM ID, including profile details and login timestamps. Extend `LocalAuthentication.cs` when adding application roles.
 
 The local sign-in page also offers **Sign in as a person**. Enter an exact email, IAM ID, or Kerberos ID; the lookup checks `Users` first and then Rosetta. This option requires a single match with an IAM ID, Kerberos ID, and email, and rejects inactive application accounts. Rosetta profiles require a campus email. It signs in with the person's name and campus email, saves Kerberos, and grants the `User` application role, preserving any existing database site-admin flag and team memberships. A health email can find a person but is never saved. Like Basic User, it requires no password and is available only with `Auth__UseLocal=true` in Development. Use an IAM ID to resolve ambiguous email or Kerberos matches. Rosetta configuration is required for people who are not already in `Users`; Basic User remains available offline.
 
@@ -35,7 +34,7 @@ To stop the sandbox and preserve the database and cookie keys:
 docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml down
 ```
 
-Use the [README rebuild and reset commands](../README.md#run-the-docker-sandbox) to restart from current source or restore the original fixtures. See [Database configuration](../README.md#database-configuration) for the seeding policy. Mailpit's inbox is temporary and clears when its container stops.
+Use the [README rebuild and reset commands](../README.md#run-the-docker-sandbox) to restart from current source or reset the database. See [Database configuration](../README.md#database-configuration) for database setup. Mailpit's inbox is temporary and clears when its container stops.
 
 The sandbox copies source at build time. It does not mount the checkout or hot reload. Use the regular development workflow for hot reload. Docker excludes host `.env` files, keys, dependencies, and build outputs using `.dockerignore`.
 
@@ -64,11 +63,11 @@ SQL Server uses its Linux AMD64 image. On Apple Silicon, Docker Desktop needs AM
 
 ## Agent use
 
-Agents can use the host URL in the [quick start](../README.md#run-the-docker-sandbox) or join the Compose network from a browser container and visit `http://sandbox.test:8080`. The `sandbox.test` network alias avoids Chromium's automatic HTTPS upgrade for the `app` hostname. Follow the sign-in form so the browser receives a real cookie. Do not replace `/api/user/me` or the weather endpoint with mocks when verifying the sandbox.
+Agents can use the host URL in the [quick start](../README.md#run-the-docker-sandbox) or join the Compose network from a browser container and visit `http://sandbox.test:8080`. The `sandbox.test` network alias avoids Chromium's automatic HTTPS upgrade for the `app` hostname. Follow the sign-in form so the browser receives a real cookie. Do not replace `/api/user/me` with mocks when verifying the sandbox.
 
 Useful commands inside the app and database containers:
 
 ```bash
 docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml exec app curl --fail http://localhost:8080/health
-docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml exec sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'SandboxOnly123!' -C -d SandboxDb -Q 'SELECT * FROM WeatherForecasts ORDER BY Date'
+docker compose -p "$SANDBOX_PROJECT" -f .devcontainer/docker-compose.sandbox.yml exec sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'SandboxOnly123!' -C -d SandboxDb -Q 'SELECT COUNT(*) AS UserCount FROM Users'
 ```

@@ -5,8 +5,6 @@ namespace Server.Core.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
-    public DbSet<WeatherForecast> WeatherForecasts => Set<WeatherForecast>();
-
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Team> Teams => Set<Team>();

@@ -30,6 +30,8 @@ try
 
     // setup logging and telemetry
     TelemetryHelper.ConfigureLogging(builder.Logging);
+    // Hosting access logs include query strings. The Graph callback contains a code.
+    builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
     TelemetryHelper.ConfigureOpenTelemetry(builder.Services);
 
     // handy for getting true client IP
@@ -40,6 +42,21 @@ try
 
     // Use Entra by default; the Docker sandbox explicitly enables local cookies.
     builder.Services.AddAuthenticationServices(builder.Configuration, builder.Environment);
+
+    builder.Services.AddSingleton<Server.Development.Graph.IGraphClientFactory, Server.Development.Graph.GraphClientFactory>();
+
+    builder.Services.AddSingleton<Server.Development.Graph.IGraphTokenCacheStore>(provider =>
+        builder.Environment.IsDevelopment()
+            ? new Server.Development.Graph.FileGraphTokenCacheStore(builder.Environment)
+            : new Server.Development.Graph.KeyVaultGraphTokenCacheStore(
+                provider.GetRequiredService<ISecretsService>(), builder.Environment));
+    builder.Services.AddHttpClient("GraphCalendar", client => client.Timeout = TimeSpan.FromSeconds(60))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+    builder.Services.AddSingleton<Server.Development.Graph.IGraphCalendarAccess, Server.Development.Graph.GraphCalendarAccess>();
+
+    // Keep Graph services lazy: startup never opens a token cache or starts Microsoft sign-in.
+    builder.Services.AddSingleton<Server.Development.Graph.IDevelopmentGraphConnection, Server.Development.Graph.DevelopmentGraphConnection>();
+    builder.Services.AddSingleton<Server.Development.Graph.GraphConnectionAttempts>();
 
     builder.Services.AddControllersWithViews().AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(
@@ -57,7 +74,7 @@ try
     builder.Services.AddScoped<TeamResourceService>();
     builder.Services.AddRosettaClientWithFactory(options => builder.Configuration.GetSection("RosettaClient").Bind(options));
     builder.Services.AddScoped<IRosettaService, RosettaService>();
-    builder.Services.AddSecretsService(builder.Configuration);
+    builder.Services.AddSecretsService(builder.Configuration, hosted: !builder.Environment.IsDevelopment());
     builder.Services.AddPaymentsService(builder.Configuration);
     builder.Services.AddAggieEnterpriseService(builder.Configuration);
     // add auth policies here

@@ -8,11 +8,13 @@ import {
 } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { HttpError } from '@/lib/api.ts';
 import { ResourceCard } from '@/features/reservations/ResourceCard.tsx';
 import {
-  resourceKindLabels,
-  resources,
-} from '@/features/reservations/mockData.ts';
+  bookingResourceQueryOptions,
+  type BookingResourceDetail,
+} from '@/queries/resources.ts';
 
 export const Route = createFileRoute('/temp/resources/$resourceId')({
   component: ResourceReservationPage,
@@ -43,7 +45,62 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
 
 function ResourceReservationPage() {
   const { resourceId } = Route.useParams();
-  const resource = resources.find((item) => item.id === resourceId);
+  const id = /^\d+$/.test(resourceId) ? Number(resourceId) : Number.NaN;
+  const options = bookingResourceQueryOptions(id);
+  const resourceQuery = useQuery(options);
+
+  if (
+    !options.enabled ||
+    (resourceQuery.error instanceof HttpError &&
+      resourceQuery.error.status === 404)
+  ) {
+    return (
+      <main className="content-container py-16">
+        <h1 className="text-3xl font-semibold text-primary">
+          Resource not found
+        </h1>
+        <Link className="btn btn-primary mt-6" to="/temp/resources">
+          Return to resources
+        </Link>
+      </main>
+    );
+  }
+  if (resourceQuery.isPending) {
+    return (
+      <main className="content-container py-16">
+        <p role="status">Loading resource…</p>
+      </main>
+    );
+  }
+  if (resourceQuery.isError) {
+    return (
+      <main className="content-container py-16">
+        <div className="alert alert-soft alert-error" role="alert">
+          <span>We could not load this resource.</span>
+          <button
+            className="btn btn-sm"
+            onClick={() => void resourceQuery.refetch()}
+            type="button"
+          >
+            Try again
+          </button>
+        </div>
+      </main>
+    );
+  }
+  return (
+    <ResourceReservationContent
+      key={resourceQuery.data.id}
+      resource={resourceQuery.data}
+    />
+  );
+}
+
+function ResourceReservationContent({
+  resource,
+}: {
+  resource: BookingResourceDetail;
+}) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -74,10 +131,6 @@ function ResourceReservationPage() {
   const isCurrentMonth =
     visibleMonth.getFullYear() === today.getFullYear() &&
     visibleMonth.getMonth() === today.getMonth();
-  const childResources = resources.filter(
-    (item) => item.parentResourceId === resourceId
-  );
-
   function changeMonth(offset: number) {
     setVisibleMonth(
       new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1)
@@ -86,20 +139,7 @@ function ResourceReservationPage() {
     setReservationMessage('');
   }
 
-  if (!resource) {
-    return (
-      <main className="content-container py-16">
-        <h1 className="text-3xl font-semibold text-primary">
-          Resource not found
-        </h1>
-        <Link className="btn btn-primary mt-6" to="/temp/resources">
-          Return to resources
-        </Link>
-      </main>
-    );
-  }
-
-  const resourceLabel = resourceKindLabels[resource.kind].toLowerCase();
+  const resourceLabel = resource.category.toLowerCase();
 
   return (
     <main className="content-container py-8 sm:py-10">
@@ -140,24 +180,11 @@ function ResourceReservationPage() {
                 {resource.name}
               </h1>
 
-              <section aria-labelledby="included-features-heading" className="mt-8">
-                <h2
-                  className="text-sm font-bold tracking-wide text-primary-content/70 uppercase"
-                  id="included-features-heading"
-                >
-                  Resource features
-                </h2>
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {resource.features.map((feature) => (
-                    <li
-                      className="badge badge-soft border-primary-content/40"
-                      key={feature}
-                    >
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              {resource.description && (
+                <p className="mt-4 text-primary-content/85">
+                  {resource.description}
+                </p>
+              )}
             </div>
 
             <dl className="grid grid-cols-2 self-start divide-x divide-primary-content/20 overflow-hidden rounded-sm border border-primary-content/25 bg-primary-content/5 sm:grid-cols-4 lg:col-span-3">
@@ -185,7 +212,7 @@ function ResourceReservationPage() {
                     Type
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
-                    {resourceKindLabels[resource.kind]}
+                    {resource.category}
                   </dd>
                 </div>
               </div>
@@ -199,7 +226,9 @@ function ResourceReservationPage() {
                     Capacity
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
-                    {resource.capacity ? `${resource.capacity} people` : '1 user'}
+                    {resource.capacity
+                      ? `${resource.capacity} people`
+                      : 'Not specified'}
                   </dd>
                 </div>
               </div>
@@ -210,10 +239,12 @@ function ResourceReservationPage() {
                 />
                 <div>
                   <dt className="text-sm font-normal text-primary-content/70">
-                    Hours
+                    Availability
                   </dt>
                   <dd className="mt-1 text-base font-normal text-primary-content">
-                    8:00 AM–5:00 PM
+                    {resource.isReservable
+                      ? 'Sample calendar below'
+                      : 'Not reservable'}
                   </dd>
                 </div>
               </div>
@@ -221,23 +252,30 @@ function ResourceReservationPage() {
           </div>
         </header>
 
-        {resource.reservationMode === 'child-resources' ? (
-          <section className="px-6 py-8 sm:px-10 sm:py-10">
-            <p className="text-sm font-semibold tracking-wide text-base-content/75 uppercase">
-              Partitioned room
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold text-primary">
-              Reserve an individual bench
+        {resource.children.length > 0 && (
+          <section
+            aria-labelledby="child-resources-heading"
+            className="px-6 pt-8 sm:px-10 sm:pt-10"
+          >
+            <h2
+              className="text-2xl font-semibold text-primary"
+              id="child-resources-heading"
+            >
+              Reserve a child resource
             </h2>
-            <p className="mt-2 max-w-3xl text-base-content/80">
-              {resource.name} is divided into independently reservable benches.
-              It cannot be booked as a whole room.
+            <p className="mt-2">
+              Choose a resource below to view its reservation calendar.
             </p>
-            <div className="mt-8 grid gap-5 md:grid-cols-2">
-              {childResources.map((childResource) => (
-                <ResourceCard key={childResource.id} resource={childResource} />
+            <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {resource.children.map((child) => (
+                <ResourceCard key={child.id} resource={child} />
               ))}
             </div>
+          </section>
+        )}
+
+        {!resource.isReservable ? (
+          <section className="px-6 py-8 sm:px-10 sm:py-10">
           </section>
         ) : (
           <div className="px-6 py-8 sm:px-10 sm:py-10">
@@ -280,7 +318,10 @@ function ResourceReservationPage() {
                       onClick={() => changeMonth(1)}
                       type="button"
                     >
-                      <ChevronRightIcon aria-hidden="true" className="h-5 w-5" />
+                      <ChevronRightIcon
+                        aria-hidden="true"
+                        className="h-5 w-5"
+                      />
                     </button>
                   </div>
                 </div>
@@ -308,7 +349,8 @@ function ResourceReservationPage() {
                     );
                     const isPast = date < today;
                     const isSelected = selectedDates.some(
-                      (selectedDate) => selectedDate.getTime() === date.getTime()
+                      (selectedDate) =>
+                        selectedDate.getTime() === date.getTime()
                     );
                     const isToday = date.getTime() === today.getTime();
 

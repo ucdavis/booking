@@ -1,4 +1,6 @@
 using Azure;
+using Azure.Core;
+using Azure.Identity;
 using Azure.Security.KeyVault.Secrets;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
@@ -70,58 +72,31 @@ public class SecretsServiceTests
     }
 
     [Theory]
-    [InlineData("Azure:TenantId", null)]
-    [InlineData("Azure:TenantId", "")]
-    [InlineData("Azure:TenantId", " \t")]
-    [InlineData("Azure:ClientId", null)]
-    [InlineData("Azure:ClientId", "")]
-    [InlineData("Azure:ClientId", " \t")]
-    [InlineData("Azure:ClientSecret", null)]
-    [InlineData("Azure:ClientSecret", "")]
-    [InlineData("Azure:ClientSecret", " \t")]
-    public void Incomplete_client_credentials_are_rejected_without_exposing_configuration_values(
-        string incompleteKey, string? incompleteValue)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Vault_authentication_does_not_depend_on_calendar_or_legacy_credentials(bool hosted)
     {
         var values = ClientCredentialValues();
-        values[incompleteKey] = incompleteValue;
+        values["Azure:ClientSecret"] = null;
+        values["Graph:TenantId"] = TenantId;
+        values["Graph:ClientId"] = ClientId;
+        values["Graph:ClientSecret"] = ClientSecret;
         var services = new ServiceCollection();
-        services.AddSecretsService(Configuration(values));
+        services.AddSecretsService(Configuration(values), hosted: hosted);
         using var provider = BuildProvider(services);
-        var resolve = () => provider.GetRequiredService<SecretClient>();
 
-        var error = (resolve.Should().Throw<InvalidOperationException>()).Which;
+        var client = provider.GetRequiredService<SecretClient>();
+        var credential = provider.GetRequiredService<TokenCredential>();
 
-        error.Message.Should().Contain("Azure:TenantId").And.Contain("Azure:ClientId")
-            .And.Contain("Azure:ClientSecret");
-        error.ToString().Should().NotContain(ClientSecret).And.NotContain(TenantId)
-            .And.NotContain(ClientId);
-        error.InnerException.Should().BeNull();
-    }
-
-    [Theory]
-    [InlineData("Azure:TenantId", "")]
-    [InlineData("Azure:TenantId", " \t")]
-    [InlineData("Azure:ClientId", "")]
-    [InlineData("Azure:ClientId", " \t")]
-    [InlineData("Azure:ClientSecret", "")]
-    [InlineData("Azure:ClientSecret", " \t")]
-    public void Explicit_blank_credentials_are_rejected_instead_of_using_default_credentials(
-        string credentialKey, string credentialValue)
-    {
-        var services = new ServiceCollection();
-        services.AddSecretsService(Configuration(new Dictionary<string, string?>
-        {
-            ["Azure:KeyVaultUrl"] = VaultUrl,
-            [credentialKey] = credentialValue,
-        }));
-        using var provider = BuildProvider(services);
-        var resolve = () => provider.GetRequiredService<SecretClient>();
-
-        resolve.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain(credentialKey);
+        client.VaultUri.Should().Be(new Uri(VaultUrl));
+        if (hosted)
+            credential.Should().BeOfType<ManagedIdentityCredential>();
+        else
+            credential.Should().BeOfType<DefaultAzureCredential>();
     }
 
     [Fact]
-    public void Complete_client_credentials_resolve_a_singleton_client_for_the_configured_vault()
+    public void Vault_client_is_a_singleton_even_when_legacy_credentials_are_present()
     {
         var services = new ServiceCollection();
         services.AddSecretsService(Configuration(ClientCredentialValues()));

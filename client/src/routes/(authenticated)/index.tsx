@@ -26,8 +26,6 @@ function RouteComponent() {
           These pages came with the starter and use sample data.
         </p>
         <nav aria-label="Development examples" className="mt-4 flex flex-wrap gap-4">
-          <Link className="link" to="/fetch">Data table</Link>
-          <Link className="link" to="/table-export">CSV export</Link>
           <Link className="link" to="/form">Forms</Link>
           <Link className="link" to="/styles">Style guide</Link>
           <Link className="link" to="/notification">Notifications</Link>

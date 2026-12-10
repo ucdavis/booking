@@ -134,10 +134,10 @@ public class LocalAuthenticationTests
     {
         var controller = Controller();
 
-        var challenge = controller.Login("/fetch?example=1").Should().BeOfType<ChallengeResult>().Subject;
+        var challenge = controller.Login("/me?example=1").Should().BeOfType<ChallengeResult>().Subject;
 
         challenge.AuthenticationSchemes.Should().ContainSingle().Which.Should().Be(OpenIdConnectDefaults.AuthenticationScheme);
-        challenge.Properties!.RedirectUri.Should().Be("/fetch?example=1");
+        challenge.Properties!.RedirectUri.Should().Be("/me?example=1");
     }
 
     [Theory]

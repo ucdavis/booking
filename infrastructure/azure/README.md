@@ -50,6 +50,44 @@ The setting is required when connecting a team to Payments; use the HTTPS servic
 
 Before applying this infrastructure change to an existing environment, rerun the [OIDC bootstrap](../../README.customization.md#5-azure-deployment-setup) as an operator with permission to assign roles. The bootstrap adds **Key Vault Data Access Administrator** to that environment's deployment identity at the resource group scope so **Configure Azure** can assign the vault roles. Contributor alone cannot assign them. See [Key Vault RBAC roles](https://learn.microsoft.com/azure/key-vault/general/rbac-guide).
 
+### Hosted Graph token cache
+
+The existing environment vault holds the delegated calendar's MSAL cache under
+the fixed secret name `graph-calendar-token-cache`. The application creates it
+after verified Microsoft sign-in; Bicep never handles cached token values.
+
+Calendar authentication reads the latest `azure-client-secret` directly from
+the environment vault through the existing secrets service. An operator stores
+the Entra application's client secret **Value** there. No client secret or Key
+Vault reference is passed through GitHub or App Service settings.
+
+Set `GRAPH__REDIRECT_URI` to the registered calendar callback. Calendar IDs use
+the existing Booking login settings (`AUTH_TENANT_ID` and `AUTH_CLIENT_ID`).
+There are no separate Graph ID overrides.
+**CI/CD**, **Configure Azure**, and the local deploy wrapper apply these runtime
+settings. No new Bicep parameters are required. To rotate the credential, save the
+replacement Entra secret value as a new version of `azure-client-secret`.
+The next calendar operation reads it without deployment or restart.
+
+The secrets service always uses managed identity in hosted environments, independently
+of the calendar credentials. Payments keys, the calendar credential, and calendar
+tokens use this same vault identity; the calendar app registration does not need
+vault permissions. Local Development uses `DefaultAzureCredential` with the
+developer's Azure CLI login and also reads the calendar credential from the test
+vault. The local token cache remains file-based.
+
+Test meetings with email invitations are allowed in the `Development` and `test`
+backend environments. They are hidden and blocked in `prod`; calendar connection
+and read-only connectivity checks remain available to site administrators.
+
+Run exactly one backend writer with no overlapping deployment slots. There is no
+configuration flag or platform scale enforcement for this restriction; the
+process-wide lock does not coordinate multiple instances. Each cache save creates
+a Key Vault version; versions are not pruned or restored automatically.
+
+See [calendar deployment and recovery](../../docs/GRAPH-DEVELOPMENT.md) for callback
+registration, managed identity configuration, size limits, and validation.
+
 ### Local development access
 
 Use your own Azure CLI login to access the test vault. No additional app registration or shared client secret is needed.

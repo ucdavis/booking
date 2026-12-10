@@ -990,29 +990,6 @@ namespace Server.Core.Migrations
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("Server.Core.Domain.WeatherForecast", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
-
-                    b.Property<string>("Summary")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("TemperatureC")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("WeatherForecasts");
-                });
-
             modelBuilder.Entity("Server.Core.Domain.CalendarFeed", b =>
                 {
                     b.HasOne("Server.Core.Domain.User", "CreatedByUser")
