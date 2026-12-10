@@ -17,11 +17,14 @@ public class BookingDevelopmentSeedTests
         db.ChangeTracker.Clear();
 
         (await db.Spaces.CountAsync()).Should().Be(3);
+        (await db.Spaces.Select(space => space.Slug).ToListAsync()).Should()
+            .BeEquivalentTo("demo-resnick", "demo-rmi", "hunt-hall");
         (await db.Resources.CountAsync()).Should().Be(12);
         (await db.ResourceConfigs.CountAsync()).Should().Be(12);
         (await db.TeamSpaces.CountAsync()).Should().Be(3);
         var user = await db.Users.SingleAsync();
         user.IamId.Should().Be("sandbox-10002");
+        user.Kerberos.Should().Be("basic");
         user.IsAdmin.Should().BeFalse();
         (await db.TeamPermissions.SingleAsync()).Role.Should().Be(TeamRole.Admin);
 
@@ -46,7 +49,8 @@ public class BookingDevelopmentSeedTests
             reservation.ReservationSeries.ResourceConfig.ResourceId == reservation.ReservationSeries.ResourceId &&
             reservation.ReservationSeries.TimeZoneId == "America/Los_Angeles" &&
             reservation.BillingStatus == "waiting" && reservation.PaymentsInvoiceId == null);
-        reservations[0].StartsAt.Should().Be(new DateTimeOffset(2026, 9, 29, 10, 0, 0, TimeSpan.FromHours(-7)));
+        reservations.Should().OnlyContain(reservation => reservation.StartsAt.Year == 2027 && reservation.EndsAt.Year == 2027);
+        reservations[0].StartsAt.Should().Be(new DateTimeOffset(2027, 9, 29, 10, 0, 0, TimeSpan.FromHours(-7)));
     }
 
     [Fact]
@@ -66,6 +70,7 @@ public class BookingDevelopmentSeedTests
         reservation.Status = "canceled";
         var user = await db.Users.SingleAsync();
         user.Name = "Existing name";
+        user.Kerberos = null;
         user.IsActive = false;
         var permission = await db.TeamPermissions.SingleAsync();
         db.TeamPermissions.Remove(permission);
@@ -91,6 +96,7 @@ public class BookingDevelopmentSeedTests
         (await db.ResourceConfigs.SingleAsync(config => config.ResourceId == saved.Id)).DetailsJson.Should().Be(config.DetailsJson);
         (await db.Spaces.SingleAsync(space => space.Slug == "hunt-hall")).Address.Should().Be("Updated address");
         (await db.Users.SingleAsync()).Name.Should().Be("Existing name");
+        (await db.Users.SingleAsync()).Kerberos.Should().Be("basic");
         (await db.Users.SingleAsync()).IsActive.Should().BeFalse();
         (await db.TeamPermissions.SingleAsync()).Role.Should().Be(TeamRole.Viewer);
         (await db.Reservations.OrderBy(reservation => reservation.StartsAt).FirstAsync()).Status.Should().Be("canceled");

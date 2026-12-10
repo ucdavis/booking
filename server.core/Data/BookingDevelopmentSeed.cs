@@ -24,10 +24,14 @@ internal static class BookingDevelopmentSeed
         {
             user = new User
             {
-                IamId = "sandbox-10002", Name = "Basic User", Email = "basic@example.test",
+                IamId = "sandbox-10002", Name = "Basic User", Email = "basic@example.test", Kerberos = "basic",
                 CreatedAt = CreatedAt, UpdatedAt = CreatedAt,
             };
             db.Users.Add(user);
+        }
+        else if (string.IsNullOrWhiteSpace(user.Kerberos))
+        {
+            user.Kerberos = "basic";
         }
 
         var team = await db.Teams.SingleOrDefaultAsync(team => team.Slug == TeamSlug, ct);
@@ -178,8 +182,8 @@ internal static class BookingDevelopmentSeed
     private static readonly BuildingSeed[] Buildings =
     [
         new("hunt-hall", "Hunt Hall", "One Shields Avenue, Davis, CA 95616"),
-        new("resnick-center", "Resnick Center", "1142 Shields Drive, Davis, CA 95616"),
-        new("robert-mondavi-institute", "Robert Mondavi Institute", "392 Old Davis Road, Davis, CA 95616"),
+        new("demo-resnick", "Resnick Center", "1142 Shields Drive, Davis, CA 95616"),
+        new("demo-rmi", "Robert Mondavi Institute", "392 Old Davis Road, Davis, CA 95616"),
     ];
 
     private sealed record ResourceSeed
@@ -203,7 +207,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-1155",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Room 1155",
             Category = "Room",
             Description = "Flexible conference room with hybrid meeting technology.",
@@ -214,7 +218,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-1210",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Room 1210",
             Category = "Room",
             Description = "Small meeting room for team discussions and interviews.",
@@ -225,7 +229,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-lab-2215",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Teaching Lab 2215",
             Category = "Room",
             Description = "Teaching lab divided into independently reservable shared benches.",
@@ -237,7 +241,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-bench-a3",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Bench A3",
             Category = "Bench",
             Description = "Shared wet-lab bench with access to standard utilities.",
@@ -250,7 +254,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "resnick-bench-b1",
-            SpaceSlug = "resnick-center",
+            SpaceSlug = "demo-resnick",
             Name = "Bench B1",
             Category = "Bench",
             Description = "Shared wet-lab bench with balance and power access.",
@@ -285,7 +289,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "rmi-lab-12",
-            SpaceSlug = "robert-mondavi-institute",
+            SpaceSlug = "demo-rmi",
             Name = "Sensory Evaluation Lab",
             Category = "Room",
             Description = "Controlled sensory evaluation space for research sessions.",
@@ -297,7 +301,7 @@ internal static class BookingDevelopmentSeed
         new()
         {
             Slug = "rmi-portable-projector",
-            SpaceSlug = "robert-mondavi-institute",
+            SpaceSlug = "demo-rmi",
             Name = "Portable Projector",
             Category = "Equipment",
             Description = "Portable projector kit for presentations and events.",
@@ -306,19 +310,19 @@ internal static class BookingDevelopmentSeed
         },
         new()
         {
-            Slug = "resnick-2210", SpaceSlug = "resnick-center", Name = "Room 2210",
+            Slug = "resnick-2210", SpaceSlug = "demo-resnick", Name = "Room 2210",
             Category = "Room", Capacity = 30, Floor = "Second floor", Description = "Classroom.",
             Features = [],
         },
         new()
         {
-            Slug = "resnick-2240", SpaceSlug = "resnick-center", Name = "Room 2240",
+            Slug = "resnick-2240", SpaceSlug = "demo-resnick", Name = "Room 2240",
             Category = "Room", Capacity = 8, Floor = "Second floor", Description = "Meeting room.",
             Features = [],
         },
         new()
         {
-            Slug = "resnick-3110", SpaceSlug = "resnick-center", Name = "Room 3110",
+            Slug = "resnick-3110", SpaceSlug = "demo-resnick", Name = "Room 3110",
             Category = "Room", Capacity = 6, Floor = "Third floor", Description = "Collaboration room.",
             Features = [],
         },
@@ -327,17 +331,17 @@ internal static class BookingDevelopmentSeed
     private sealed record ReservationSeed(Guid SubmissionKey, string ResourceSlug, string Purpose,
         DateTimeOffset Start, DateTimeOffset End, string Status);
 
-    // Preserve the prototype dates in Pacific time. "confirmed" maps to the database's "approved" status.
+    // Use 2027 dates in Pacific time. "confirmed" maps to the database's "approved" status.
     private static readonly ReservationSeed[] Reservations =
     [
         new(new Guid("bd8022da-85ad-4cf9-a509-000000000101"), "resnick-1155", "Project planning meeting",
-            new DateTimeOffset(2026, 9, 29, 10, 0, 0, TimeSpan.FromHours(-7)),
-            new DateTimeOffset(2026, 9, 29, 11, 30, 0, TimeSpan.FromHours(-7)), "approved"),
+            new DateTimeOffset(2027, 9, 29, 10, 0, 0, TimeSpan.FromHours(-7)),
+            new DateTimeOffset(2027, 9, 29, 11, 30, 0, TimeSpan.FromHours(-7)), "approved"),
         new(new Guid("bd8022da-85ad-4cf9-a509-000000000102"), "resnick-bench-a3", "Sample preparation",
-            new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.FromHours(-7)),
-            new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.FromHours(-7)), "pending"),
+            new DateTimeOffset(2027, 10, 1, 9, 0, 0, TimeSpan.FromHours(-7)),
+            new DateTimeOffset(2027, 10, 1, 12, 0, 0, TimeSpan.FromHours(-7)), "pending"),
         new(new Guid("bd8022da-85ad-4cf9-a509-000000000103"), "rmi-portable-projector", "Graduate research symposium",
-            new DateTimeOffset(2026, 10, 4, 13, 0, 0, TimeSpan.FromHours(-7)),
-            new DateTimeOffset(2026, 10, 4, 15, 0, 0, TimeSpan.FromHours(-7)), "approved"),
+            new DateTimeOffset(2027, 10, 4, 13, 0, 0, TimeSpan.FromHours(-7)),
+            new DateTimeOffset(2027, 10, 4, 15, 0, 0, TimeSpan.FromHours(-7)), "approved"),
     ];
 }
