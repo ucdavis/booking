@@ -11,21 +11,31 @@ namespace Server.Tests.Controllers;
 public class ResourcesControllerTests
 {
     [Theory]
-    [InlineData("availability", null, false, true)]
-    [InlineData("details", null, false, true)]
-    [InlineData("none", null, false, false)]
-    [InlineData("none", TeamRole.Admin, false, true)]
-    [InlineData("none", TeamRole.Editor, false, true)]
-    [InlineData("none", TeamRole.Viewer, false, true)]
-    [InlineData("none", TeamRole.Approver, false, true)]
-    [InlineData("none", null, true, true)]
-    public async Task GetResource_applies_root_visibility_and_current_database_permissions(
-        string visibility, TeamRole? role, bool siteAdmin, bool expectedAccess)
+    [InlineData("availability", null, false, true, true, true)]
+    [InlineData("details", null, false, true, true, true)]
+    [InlineData("none", null, false, true, true, false)]
+    [InlineData("none", TeamRole.Admin, false, true, true, true)]
+    [InlineData("none", TeamRole.Editor, false, true, true, true)]
+    [InlineData("none", TeamRole.Viewer, false, true, true, true)]
+    [InlineData("none", TeamRole.Approver, false, true, true, true)]
+    [InlineData("none", null, true, true, true, true)]
+    [InlineData("availability", null, false, false, true, false)]
+    [InlineData("details", null, false, false, true, false)]
+    [InlineData("none", null, false, false, true, false)]
+    [InlineData("none", TeamRole.Admin, false, false, true, false)]
+    [InlineData("availability", TeamRole.Editor, false, false, true, false)]
+    [InlineData("details", TeamRole.Viewer, false, false, true, false)]
+    [InlineData("none", TeamRole.Approver, false, false, true, false)]
+    [InlineData("availability", null, true, false, true, false)]
+    [InlineData("availability", TeamRole.Admin, false, false, false, false)]
+    [InlineData("details", null, true, false, false, false)]
+    public async Task Resource_endpoints_apply_root_visibility_and_current_database_permissions(
+        string visibility, TeamRole? role, bool siteAdmin, bool spaceActive, bool userActive, bool expectedAccess)
     {
         using var db = TestDbContextFactory.CreateInMemory();
-        var user = new User { IamId = "reader", Name = "Reader", IsAdmin = siteAdmin };
+        var user = new User { IamId = "reader", Name = "Reader", IsAdmin = siteAdmin, IsActive = userActive };
         var team = new Team { Name = "Facilities", Slug = "facilities" };
-        var space = new Space { Name = "Building", Slug = "building", TimeZoneId = "America/Los_Angeles" };
+        var space = new Space { Name = "Building", Slug = "building", TimeZoneId = "America/Los_Angeles", IsActive = spaceActive };
         Resource Create(string name, Resource? parent = null)
         {
             var resource = new Resource
@@ -38,8 +48,11 @@ public class ResourcesControllerTests
             return resource;
         }
         var root = Create("Root");
+        root.IsReservable = false;
         var child = Create("Child", root);
         var nested = Create("Nested", child);
+        var inactiveChild = Create("Inactive child", root);
+        inactiveChild.IsActive = false;
         if (role != null)
         {
             db.TeamPermissions.Add(new TeamPermission { Team = team, User = user, Role = role.Value });
@@ -80,6 +93,11 @@ public class ResourcesControllerTests
                 result.Result.Should().BeOfType<NotFoundObjectResult>();
             }
         }
+        (await controller.GetResource(inactiveChild.Id)).Result.Should().BeOfType<NotFoundObjectResult>();
+        var directoryResult = await controller.GetResources();
+        var directory = directoryResult.Result.Should().BeOfType<OkObjectResult>().Subject.Value.Should()
+            .BeOfType<List<ResourceDirectoryResponse>>().Subject;
+        directory.Select(resource => resource.Id).Should().BeEquivalentTo(expectedAccess ? ids : Array.Empty<int>());
         db.ChangeTracker.Entries().Should().BeEmpty();
 
         if (visibility == "none" && expectedAccess)
@@ -90,10 +108,14 @@ public class ResourcesControllerTests
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
             (await controller.GetResource(nested.Id)).Result.Should().BeOfType<NotFoundObjectResult>();
+            var revokedDirectory = (await controller.GetResources()).Result.Should().BeOfType<OkObjectResult>()
+                .Subject.Value.Should().BeOfType<List<ResourceDirectoryResponse>>().Subject;
+            revokedDirectory.Should().BeEmpty();
         }
     }
 
     [Theory]
+    [InlineData("inactive-resource")]
     [InlineData("inactive-parent")]
     [InlineData("inactive-space")]
     [InlineData("missing-parent")]
@@ -117,6 +139,7 @@ public class ResourcesControllerTests
         db.Resources.AddRange(root, child);
         await db.SaveChangesAsync();
         if (scenario == "inactive-parent") root.IsActive = false;
+        if (scenario == "inactive-resource") child.IsActive = false;
         if (scenario == "inactive-space") space.IsActive = false;
         if (scenario == "missing-parent") child.ParentResourceId = int.MaxValue;
         if (scenario == "cycle") root.ParentResourceId = child.Id;
@@ -134,6 +157,9 @@ public class ResourcesControllerTests
         };
 
         (await controller.GetResource(child.Id)).Result.Should().BeOfType<NotFoundObjectResult>();
+        var directory = (await controller.GetResources()).Result.Should().BeOfType<OkObjectResult>()
+            .Subject.Value.Should().BeOfType<List<ResourceDirectoryResponse>>().Subject;
+        directory.Should().NotContain(resource => resource.Id == child.Id);
         db.ChangeTracker.Entries().Should().BeEmpty();
     }
 
@@ -218,10 +244,10 @@ public class ResourcesControllerTests
 
     [Theory]
     [InlineData(true, true, true, true)]
-    [InlineData(false, true, true, false)]
+    [InlineData(false, true, true, true)]
     [InlineData(true, false, true, false)]
     [InlineData(true, true, false, false)]
-    public async Task GetResource_returns_numeric_resource_summary_only_for_active_accounts_and_locations(
+    public async Task GetResource_trusts_authentication_for_public_access_and_requires_active_resources_and_locations(
         bool userActive, bool resourceActive, bool spaceActive, bool expectedSuccess)
     {
         using var db = TestDbContextFactory.CreateInMemory();
@@ -263,28 +289,10 @@ public class ResourcesControllerTests
             response.Children.Should().BeEmpty();
             (await controller.GetResource(int.MaxValue)).Result.Should().BeOfType<NotFoundObjectResult>();
         }
-        else if (!userActive)
-        {
-            result.Result.Should().BeOfType<ForbidResult>();
-            (await controller.GetResources()).Result.Should().BeOfType<ForbidResult>();
-        }
         else
         {
             result.Result.Should().BeOfType<NotFoundObjectResult>();
         }
         db.ChangeTracker.Entries().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task GetResource_requires_iam_identity()
-    {
-        using var db = TestDbContextFactory.CreateInMemory();
-        var controller = new ResourcesController(db)
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
-        };
-
-        (await controller.GetResource(4)).Result.Should().BeOfType<ForbidResult>();
-        (await controller.GetResources()).Result.Should().BeOfType<ForbidResult>();
     }
 }

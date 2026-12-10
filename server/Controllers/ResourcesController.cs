@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Server.Core.Data;
-using Server.Core.Domain;
 using Server.Models.Resources;
 
 namespace Server.Controllers;
@@ -14,11 +13,6 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
         CancellationToken cancellationToken = default)
     {
         var iamId = User.FindFirst("ucdPersonIAMID")?.Value;
-        if (string.IsNullOrWhiteSpace(iamId) ||
-            !await dbContext.Users.AnyAsync(user => user.IamId == iamId && user.IsActive, cancellationToken))
-        {
-            return Forbid();
-        }
 
         var rows = await dbContext.Resources.AsNoTracking()
             .Where(resource => resource.IsActive && resource.Space.IsActive)
@@ -27,6 +21,9 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
             {
                 resource.ParentResourceId,
                 resource.PublicAccess,
+                HasManagementAccess = dbContext.Users.Any(user => user.IamId == iamId && user.IsActive &&
+                    (user.IsAdmin || dbContext.TeamPermissions.Any(permission => permission.TeamId == resource.TeamId &&
+                        permission.UserId == user.Id))),
                 HasReservableChildren = dbContext.Resources.Any(child =>
                     child.ParentResourceId == resource.Id && child.IsActive && child.IsReservable),
                 Summary = new ResourceDirectoryResponse
@@ -49,7 +46,8 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
         // Starting at visible roots also excludes orphaned, cyclic, and inactive branches.
         var children = rows.ToLookup(row => row.ParentResourceId);
         var pending = new Queue<int>(rows.Where(row => row.ParentResourceId == null &&
-                (row.PublicAccess == "availability" || row.PublicAccess == "details"))
+                (row.PublicAccess == "availability" || row.PublicAccess == "details" ||
+                    row.HasManagementAccess))
             .Select(row => row.Summary.Id));
         var visibleIds = new HashSet<int>();
         while (pending.TryDequeue(out var id))
@@ -81,16 +79,7 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
         {
             return Forbid();
         }
-        var user = await dbContext.Users.AsNoTracking()
-            .Where(user => user.IamId == iamId && user.IsActive)
-            .Select(user => new { user.Id, user.IsAdmin })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (user == null)
-        {
-            return Forbid();
-        }
-
-        if (!await CanViewResource(id, user.Id, user.IsAdmin, cancellationToken))
+        if (!await CanViewResource(id, iamId, cancellationToken))
         {
             return NotFound("That resource could not be found.");
         }
@@ -129,14 +118,21 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
         return resource == null ? NotFound("That resource could not be found.") : Ok(resource);
     }
 
-    private async Task<bool> CanViewResource(int id, int userId, bool isSiteAdmin,
+    private async Task<bool> CanViewResource(int id, string iamId,
         CancellationToken cancellationToken)
     {
         var current = await dbContext.Resources.AsNoTracking()
             .Where(resource => resource.Id == id && resource.IsActive && resource.Space.IsActive)
             .Select(resource => new
             {
-                resource.Id, resource.TeamId, resource.SpaceId, resource.ParentResourceId, resource.PublicAccess,
+                resource.Id,
+                resource.TeamId,
+                resource.SpaceId,
+                resource.ParentResourceId,
+                resource.PublicAccess,
+                HasManagementAccess = dbContext.Users.Any(user => user.IamId == iamId && user.IsActive &&
+                    (user.IsAdmin || dbContext.TeamPermissions.Any(permission => permission.TeamId == resource.TeamId &&
+                        permission.UserId == user.Id))),
             }).SingleOrDefaultAsync(cancellationToken);
         if (current == null)
         {
@@ -145,6 +141,7 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
 
         // Visibility belongs to the root. Resolve only this resource's ancestors;
         // malformed or inactive branches remain inaccessible even to administrators.
+        var hasManagementAccess = current.HasManagementAccess;
         var teamId = current.TeamId;
         var spaceId = current.SpaceId;
         var visited = new HashSet<int> { current.Id };
@@ -160,7 +157,12 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
                     resource.SpaceId == spaceId && resource.IsActive && resource.Space.IsActive)
                 .Select(resource => new
                 {
-                    resource.Id, resource.TeamId, resource.SpaceId, resource.ParentResourceId, resource.PublicAccess,
+                    resource.Id,
+                    resource.TeamId,
+                    resource.SpaceId,
+                    resource.ParentResourceId,
+                    resource.PublicAccess,
+                    HasManagementAccess = hasManagementAccess,
                 }).SingleOrDefaultAsync(cancellationToken);
             if (current == null)
             {
@@ -168,12 +170,6 @@ public sealed class ResourcesController(AppDbContext dbContext) : ApiControllerB
             }
         }
 
-        if (current.PublicAccess == "availability" || current.PublicAccess == "details" || isSiteAdmin)
-        {
-            return true;
-        }
-        return await dbContext.TeamPermissions.AnyAsync(permission => permission.TeamId == teamId &&
-            permission.UserId == userId && (permission.Role == TeamRole.Admin || permission.Role == TeamRole.Editor ||
-                permission.Role == TeamRole.Viewer || permission.Role == TeamRole.Approver), cancellationToken);
+        return current.PublicAccess == "availability" || current.PublicAccess == "details" || hasManagementAccess;
     }
 }

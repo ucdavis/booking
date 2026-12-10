@@ -70,7 +70,7 @@ function ResourceDirectoryPage() {
 
       <div className="max-w-3xl">
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
-          Find resources
+          Find available resources
         </h1>
         <p className="mt-3 text-lg leading-7 text-base-content/80">
           Search reservable rooms, lab benches, and equipment. Every result
