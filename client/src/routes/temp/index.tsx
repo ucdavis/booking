@@ -302,7 +302,7 @@ function ReservationHomePage() {
               <li key={building.spaceId}>
                 <Link
                   className="group flex items-start justify-between gap-3 rounded-sm border border-base-300 bg-base-200 p-4 shadow-sm transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  search={{ building: String(building.spaceId) }}
+                  search={{ building: building.spaceId }}
                   to="/temp/resources"
                 >
                   <div>

@@ -9,11 +9,13 @@ export function AnalyticsListener() {
       page_path: window.location.pathname,
     });
 
-    return router.subscribe('onResolved', () => {
-      const path = window.location.pathname;
+    return router.subscribe('onResolved', ({ pathChanged, toLocation }) => {
+      if (!pathChanged) {
+        return;
+      }
 
       window.gtag?.('event', 'page_view', {
-        page_path: path,
+        page_path: toLocation.pathname,
       });
     });
   }, [router]);

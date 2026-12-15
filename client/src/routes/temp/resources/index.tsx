@@ -14,7 +14,9 @@ export const Route = createFileRoute('/temp/resources/')({
   validateSearch: (search: Record<string, unknown>) => ({
     availability: search.availability === 'now' ? 'now' : undefined,
     building:
-      typeof search.building === 'string' && /^[1-9]\d*$/.test(search.building)
+      typeof search.building === 'number' &&
+      Number.isSafeInteger(search.building) &&
+      search.building > 0
         ? search.building
         : undefined,
     kind:
@@ -28,11 +30,11 @@ export const Route = createFileRoute('/temp/resources/')({
 function ResourceDirectoryPage() {
   const filters = Route.useSearch();
   const navigate = Route.useNavigate();
-  const building = filters.building ?? 'all';
+  const building = filters.building;
   const kind = filters.kind ?? '';
   const search = filters.q ?? '';
   function updateFilters(next: {
-    building?: string;
+    building?: number;
     kind?: string;
     q?: string;
   }) {
@@ -80,7 +82,7 @@ function ResourceDirectoryPage() {
           .toLowerCase();
 
         return (
-          (building === 'all' || String(resource.spaceId) === building) &&
+          (building === undefined || resource.spaceId === building) &&
           (!kind || normalizeCategory(resource.category) === kind) &&
           searchableText.includes(search.trim().toLowerCase())
         );
@@ -147,10 +149,10 @@ function ResourceDirectoryPage() {
                   building:
                     event.target.value === 'all'
                       ? undefined
-                      : event.target.value,
+                      : Number(event.target.value),
                 })
               }
-              value={building}
+              value={building ?? 'all'}
             >
               <option value="all">All buildings</option>
               {buildings.map((item) => (
