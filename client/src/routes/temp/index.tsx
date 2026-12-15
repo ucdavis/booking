@@ -1,7 +1,6 @@
 import {
   ArrowRightIcon,
   CalendarDaysIcon,
-  CheckCircleIcon,
   CubeIcon,
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
@@ -295,28 +294,28 @@ function ReservationHomePage() {
               section.
             </p>
           )}
-          {countQuery.isSuccess &&
-            countQuery.data.locations.length === 0 && (
-              <p className="mt-5">No locations are available to you yet.</p>
-            )}
+          {countQuery.isSuccess && countQuery.data.locations.length === 0 && (
+            <p className="mt-5">No locations are available to you yet.</p>
+          )}
           <ul className="mt-5 space-y-4">
             {countQuery.data?.locations.map((building) => (
-              <li
-                className="rounded-sm border border-base-300 bg-base-200 p-4 shadow-sm"
-                key={building.spaceId}
-              >
-                <div className="flex items-start justify-between gap-3">
+              <li key={building.spaceId}>
+                <Link
+                  className="group flex items-start justify-between gap-3 rounded-sm border border-base-300 bg-base-200 p-4 shadow-sm transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  search={{ building: String(building.spaceId) }}
+                  to="/temp/resources"
+                >
                   <div>
                     <h3 className="font-semibold">{building.name}</h3>
                     <p className="mt-1 text-sm text-base-content/80">
                       {building.count} resources
                     </p>
                   </div>
-                  <CheckCircleIcon
+                  <ArrowRightIcon
                     aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-success"
+                    className="h-5 w-5 shrink-0 text-primary transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:transform-none"
                   />
-                </div>
+                </Link>
               </li>
             ))}
           </ul>
