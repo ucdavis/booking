@@ -50,7 +50,7 @@ describe('booking homepage', () => {
         'href',
         '/temp/resources?kind=custom+instrument'
       );
-      expect(within(card).getByText('2 resources')).toBeInTheDocument();
+      expect(within(card).getByText('2 available')).toBeInTheDocument();
       expect(
         await screen.findByText('Upcoming resource 3')
       ).toBeInTheDocument();
