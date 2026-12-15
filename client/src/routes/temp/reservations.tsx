@@ -12,6 +12,7 @@ import { useRef, useState } from 'react';
 import { CancelReservationDialog } from '@/features/reservations/CancelReservationDialog.tsx';
 import {
   upcomingReservationsQueryOptions,
+  upcomingReservationsKey,
   cancelReservation,
   cancellationErrorMessage,
   type UpcomingReservation,
@@ -49,10 +50,11 @@ function MyReservationsPage() {
   const cancellationMutation = useMutation({
     mutationFn: cancelReservation,
     onSuccess: async (_, id) => {
-      const queryKey = upcomingReservationsQueryOptions().queryKey;
+      const queryKey = upcomingReservationsKey;
       await queryClient.cancelQueries({ queryKey });
-      queryClient.setQueryData<UpcomingReservation[]>(queryKey, (current) =>
-        current?.filter((reservation) => reservation.id !== id)
+      queryClient.setQueriesData<UpcomingReservation[]>(
+        { queryKey },
+        (current) => current?.filter((reservation) => reservation.id !== id)
       );
       setReservationToCancel(null);
       setCancellationMessage('Your reservation has been canceled.');

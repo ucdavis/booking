@@ -90,7 +90,7 @@ public sealed class ReservationsController(AppDbContext dbContext) : ApiControll
     [HttpGet("upcoming")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<List<UpcomingReservationResponse>>> GetUpcoming(
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, [FromQuery] int? limit = null)
     {
         var iamId = User.FindFirst("ucdPersonIAMID")?.Value;
         if (string.IsNullOrWhiteSpace(iamId))
@@ -98,8 +98,13 @@ public sealed class ReservationsController(AppDbContext dbContext) : ApiControll
             return Forbid();
         }
 
+        if (limit.HasValue && limit.Value <= 0)
+        {
+            return BadRequest("The limit must be a positive integer.");
+        }
+
         var now = DateTimeOffset.UtcNow;
-        var reservations = await dbContext.Reservations.AsNoTracking()
+        var query = dbContext.Reservations.AsNoTracking()
             .Where(reservation =>
                 reservation.ReservationSeries.RequesterUser.IamId == iamId &&
                 reservation.ReservationSeries.RequesterUser.IsActive &&
@@ -118,8 +123,12 @@ public sealed class ReservationsController(AppDbContext dbContext) : ApiControll
                 Start = reservation.StartsAt,
                 End = reservation.EndsAt,
                 Status = reservation.Status,
-            })
-            .ToListAsync(cancellationToken);
+            });
+        if (limit.HasValue)
+        {
+            query = query.Take(limit.Value);
+        }
+        var reservations = await query.ToListAsync(cancellationToken);
 
         return Ok(reservations);
     }

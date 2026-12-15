@@ -1,6 +1,10 @@
 import { AdjustmentsHorizontalIcon } from '@heroicons/react/24/outline';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import {
+  categoryLabel,
+  normalizeCategory,
+} from '@/features/resources/resourceCategories.ts';
 import { ResourceCard } from '@/features/reservations/ResourceCard.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { resourceDirectoryQueryOptions } from '@/queries/resources.ts';
@@ -9,18 +13,34 @@ export const Route = createFileRoute('/temp/resources/')({
   component: ResourceDirectoryPage,
   validateSearch: (search: Record<string, unknown>) => ({
     availability: search.availability === 'now' ? 'now' : undefined,
-    kind: ['room', 'bench', 'equipment'].includes(String(search.kind))
-      ? (search.kind as string)
-      : undefined,
+    building:
+      typeof search.building === 'string' && /^[1-9]\d*$/.test(search.building)
+        ? search.building
+        : undefined,
+    kind:
+      typeof search.kind === 'string' && search.kind.trim()
+        ? normalizeCategory(search.kind)
+        : undefined,
     q: typeof search.q === 'string' ? search.q : undefined,
   }),
 });
 
 function ResourceDirectoryPage() {
-  const initialSearch = Route.useSearch();
-  const [building, setBuilding] = useState('all');
-  const [kind, setKind] = useState<string>(initialSearch.kind ?? 'all');
-  const [search, setSearch] = useState(initialSearch.q ?? '');
+  const filters = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const building = filters.building ?? 'all';
+  const kind = filters.kind ?? '';
+  const search = filters.q ?? '';
+  function updateFilters(next: {
+    building?: string;
+    kind?: string;
+    q?: string;
+  }) {
+    void navigate({
+      replace: true,
+      search: { ...filters, ...next },
+    });
+  }
   const resourcesQuery = useQuery(resourceDirectoryQueryOptions());
   const resources = resourcesQuery.data;
   const buildings = useMemo(() => {
@@ -31,6 +51,19 @@ function ResourceDirectoryPage() {
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [resources]);
+
+  const categories = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...(resources ?? []).map((resource) =>
+            normalizeCategory(resource.category)
+          ),
+          ...(kind ? [kind] : []),
+        ]),
+      ].sort((a, b) => a.localeCompare(b)),
+    [resources, kind]
+  );
 
   const filteredResources = useMemo(
     () =>
@@ -48,7 +81,7 @@ function ResourceDirectoryPage() {
 
         return (
           (building === 'all' || String(resource.spaceId) === building) &&
-          (kind === 'all' || resource.category.toLowerCase() === kind) &&
+          (!kind || normalizeCategory(resource.category) === kind) &&
           searchableText.includes(search.trim().toLowerCase())
         );
       }),
@@ -95,7 +128,9 @@ function ResourceDirectoryPage() {
             </span>
             <input
               className="input w-full"
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) =>
+                updateFilters({ q: event.target.value || undefined })
+              }
               placeholder="e.g. projector, room 1155"
               type="search"
               value={search}
@@ -107,7 +142,14 @@ function ResourceDirectoryPage() {
             </span>
             <select
               className="select w-full"
-              onChange={(event) => setBuilding(event.target.value)}
+              onChange={(event) =>
+                updateFilters({
+                  building:
+                    event.target.value === 'all'
+                      ? undefined
+                      : event.target.value,
+                })
+              }
               value={building}
             >
               <option value="all">All buildings</option>
@@ -124,13 +166,17 @@ function ResourceDirectoryPage() {
             </span>
             <select
               className="select w-full"
-              onChange={(event) => setKind(event.target.value)}
+              onChange={(event) =>
+                updateFilters({ kind: event.target.value || undefined })
+              }
               value={kind}
             >
-              <option value="all">All resource types</option>
-              <option value="room">Rooms</option>
-              <option value="bench">Benches</option>
-              <option value="equipment">Equipment</option>
+              <option value="">All resource types</option>
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  {categoryLabel(category)}
+                </option>
+              ))}
             </select>
           </label>
         </div>

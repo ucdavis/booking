@@ -34,6 +34,8 @@ public class ReservationsControllerTests
 
         var rows = Rows(result);
         rows.Select(row => row.Id).Should().Equal(future.OrderBy(item => item.StartsAt).Select(item => item.Id));
+        var limited = Rows(await CreateController(db, "requester").GetUpcoming(limit: 3));
+        limited.Select(row => row.Id).Should().Equal(rows.Take(3).Select(row => row.Id));
         var first = rows[0];
         first.ResourceId.Should().Be(series.ResourceId);
         first.ResourceName.Should().Be("Room 1155");
@@ -44,6 +46,15 @@ public class ReservationsControllerTests
         first.End.Should().Be(now.AddDays(1).AddHours(1));
         first.Status.Should().Be("pending");
         db.ChangeTracker.Entries().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task Upcoming_rejects_nonpositive_limits(int limit)
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        (await CreateController(db, "requester").GetUpcoming(limit: limit)).Result.Should().BeOfType<BadRequestObjectResult>();
     }
 
     [Fact]

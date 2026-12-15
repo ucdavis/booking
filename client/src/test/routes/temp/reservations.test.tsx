@@ -4,6 +4,10 @@ import { userEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mswUtils.ts';
 import { renderRoute } from '@/test/routerUtils.tsx';
+import {
+  upcomingReservationsQueryOptions,
+  type UpcomingReservation,
+} from '@/queries/reservations.ts';
 
 function mockUser() {
   server.use(
@@ -113,7 +117,7 @@ describe('upcoming reservations', () => {
   });
 });
 
-const cancellationReservation = {
+const cancellationReservation: UpcomingReservation = {
   building: 'Test building',
   end: '2027-01-02T12:00:00Z',
   id: 42,
@@ -204,7 +208,14 @@ describe('reservation cancellation', () => {
           return new HttpResponse(null, { status: 204 });
         })
       );
-      const { cleanup } = renderRoute({ initialPath: '/temp/reservations' });
+      const { cleanup, queryClient } = renderRoute({
+        initialPath: '/temp/reservations',
+      });
+      const previewKey = upcomingReservationsQueryOptions(3).queryKey;
+      queryClient.setQueryData(previewKey, [
+        cancellationReservation,
+        ...otherReservations,
+      ]);
       try {
         const [trigger] = await screen.findAllByRole('button', {
           name: 'Cancel reservation',
@@ -240,6 +251,8 @@ describe('reservation cancellation', () => {
         }
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Upcoming' })).toHaveFocus();
+        expect(queryClient.getQueryData(previewKey)).toEqual(otherReservations);
+        expect(queryClient.getQueryState(previewKey)?.isInvalidated).toBe(true);
         expect(cancellationRequests).toBe(1);
         expect(csrfHeader).toBe('test-csrf-token');
       } finally {
