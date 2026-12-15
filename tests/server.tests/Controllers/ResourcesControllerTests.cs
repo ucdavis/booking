@@ -2,6 +2,9 @@ using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Server.Controllers;
 using Server.Core.Domain;
 using Server.Models.Resources;
@@ -65,7 +68,7 @@ public class ResourcesControllerTests
         await db.SaveChangesAsync();
         var ids = new[] { root.Id, child.Id, nested.Id };
         db.ChangeTracker.Clear();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -98,6 +101,15 @@ public class ResourcesControllerTests
         var directory = directoryResult.Result.Should().BeOfType<OkObjectResult>().Subject.Value.Should()
             .BeOfType<List<ResourceDirectoryResponse>>().Subject;
         directory.Select(resource => resource.Id).Should().BeEquivalentTo(expectedAccess ? ids : Array.Empty<int>());
+        var counts = (await controller.GetCount()).Result.Should().BeOfType<OkObjectResult>()
+            .Subject.Value.Should().BeOfType<ResourceDirectoryCountResponse>().Subject;
+        counts.Types.Sum(type => type.Count).Should().Be(directory.Count);
+        counts.Locations.Sum(location => location.Count).Should().Be(directory.Count);
+        if (expectedAccess)
+        {
+            counts.Types.Should().ContainSingle().Which.Category.Should().Be("room");
+            counts.Locations.Should().ContainSingle().Which.SpaceId.Should().Be(space.Id);
+        }
         db.ChangeTracker.Entries().Should().BeEmpty();
 
         if (visibility == "none" && expectedAccess)
@@ -112,6 +124,42 @@ public class ResourcesControllerTests
                 .Subject.Value.Should().BeOfType<List<ResourceDirectoryResponse>>().Subject;
             revokedDirectory.Should().BeEmpty();
         }
+    }
+
+    [Fact]
+    public async Task Count_groups_custom_categories_case_insensitively_and_locations_by_id()
+    {
+        using var db = TestDbContextFactory.CreateInMemory();
+        var user = new User { IamId = "reader", Name = "Reader" };
+        var team = new Team { Name = "Team", Slug = "team" };
+        var first = new Space { Name = "Building", Slug = "first", TimeZoneId = "America/Los_Angeles" };
+        var second = new Space { Name = "Building", Slug = "second", TimeZoneId = "America/Los_Angeles" };
+        foreach (var (category, space) in new[] { ("Custom Instrument", first), ("custom instrument", first), ("Room", second) })
+        {
+            db.Resources.Add(new Resource
+            {
+                Name = category, NameKey = category, Slug = category, Category = category,
+                Team = team, Space = space, UpdatedByUser = user,
+            });
+        }
+        await db.SaveChangesAsync();
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("ucdPersonIAMID", "reader")], "TestAuth")),
+                },
+            },
+        };
+
+        var counts = (await controller.GetCount()).Result.Should().BeOfType<OkObjectResult>()
+            .Subject.Value.Should().BeOfType<ResourceDirectoryCountResponse>().Subject;
+        counts.Types.Select(type => (type.Category, type.Count)).Should()
+            .Equal(("custom instrument", 2), ("room", 1));
+        counts.Locations.Select(location => (location.SpaceId, location.Count)).Should()
+            .Equal((first.Id, 2), (second.Id, 1));
     }
 
     [Theory]
@@ -145,7 +193,7 @@ public class ResourcesControllerTests
         if (scenario == "cycle") root.ParentResourceId = child.Id;
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -160,6 +208,10 @@ public class ResourcesControllerTests
         var directory = (await controller.GetResources()).Result.Should().BeOfType<OkObjectResult>()
             .Subject.Value.Should().BeOfType<List<ResourceDirectoryResponse>>().Subject;
         directory.Should().NotContain(resource => resource.Id == child.Id);
+        var counts = (await controller.GetCount()).Result.Should().BeOfType<OkObjectResult>()
+            .Subject.Value.Should().BeOfType<ResourceDirectoryCountResponse>().Subject;
+        counts.Types.Sum(type => type.Count).Should().Be(directory.Count);
+        counts.Locations.Sum(location => location.Count).Should().Be(directory.Count);
         db.ChangeTracker.Entries().Should().BeEmpty();
     }
 
@@ -206,7 +258,7 @@ public class ResourcesControllerTests
         var leaf = Create("F leaf", deeper);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -262,7 +314,7 @@ public class ResourcesControllerTests
         db.Resources.Add(resource);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -294,5 +346,13 @@ public class ResourcesControllerTests
             result.Result.Should().BeOfType<NotFoundObjectResult>();
         }
         db.ChangeTracker.Entries().Should().BeEmpty();
+    }
+
+    private sealed class TestEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = Environments.Production;
+        public string ApplicationName { get; set; } = "Server.Tests";
+        public string ContentRootPath { get; set; } = "/";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

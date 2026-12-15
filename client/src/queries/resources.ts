@@ -148,3 +148,20 @@ export const bookingResourceQueryOptions = (id: number) =>
     queryKey: ['booking-resource', id] as const,
     retry,
   });
+
+export type ResourceDirectoryCount = {
+  locations: { count: number; name: string; spaceId: number }[];
+  types: { category: string; count: number }[];
+};
+
+export const resourceDirectoryCountQueryOptions = () =>
+  queryOptions({
+    queryFn: ({ signal }) =>
+      fetchJson<ResourceDirectoryCount>(
+        '/api/resources/count',
+        { cache: 'no-store' },
+        signal
+      ),
+    queryKey: ['resources', 'count'] as const,
+    retry,
+  });

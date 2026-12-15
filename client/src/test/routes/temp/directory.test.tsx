@@ -65,7 +65,9 @@ describe('resource directory', () => {
         expect(
           await screen.findByText('1 resources found')
         ).toBeInTheDocument();
-        expect(screen.getByText(category, { exact: true })).toBeInTheDocument();
+        expect(
+          screen.getAllByText(category, { exact: true }).length
+        ).toBeGreaterThan(0);
         expect(
           screen.getByRole('heading', { name: 'Conference room' })
         ).toBeInTheDocument();
@@ -116,7 +118,7 @@ describe('resource directory', () => {
         ).toBeInTheDocument();
         await userEvent.selectOptions(
           screen.getByLabelText('Resource type'),
-          'all'
+          ''
         );
         expect(screen.getByText('6 resources found')).toBeInTheDocument();
         await userEvent.selectOptions(
@@ -171,6 +173,45 @@ describe('resource directory', () => {
         screen.getByRole('option', { name: 'Hunt Hall' })
       ).toBeInTheDocument();
       expect(requests).toBe(1);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('filters custom categories and follows URL changes on an already mounted directory', async () => {
+    mockUser();
+    server.use(
+      http.get('/api/resources', () =>
+        HttpResponse.json([
+          ...resources,
+          {
+            ...resources[0],
+            category: 'Custom Instrument',
+            id: 10,
+            name: 'Spectrometer',
+          },
+        ])
+      )
+    );
+    const { cleanup, router } = renderRoute({
+      initialPath: '/temp/resources?kind=custom%20instrument',
+    });
+    try {
+      expect(await screen.findByText('1 resources found')).toBeInTheDocument();
+      expect(screen.getByLabelText('Resource type')).toHaveValue(
+        'custom instrument'
+      );
+      await router.navigate({
+        search: { kind: 'bench' },
+        to: '/temp/resources',
+      });
+      expect(
+        await screen.findByRole('heading', { name: 'Bench A' })
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Resource type')).toHaveValue('bench');
+      expect(
+        screen.queryByRole('heading', { name: 'Spectrometer' })
+      ).not.toBeInTheDocument();
     } finally {
       cleanup();
     }

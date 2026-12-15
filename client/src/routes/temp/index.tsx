@@ -1,13 +1,18 @@
 import {
   ArrowRightIcon,
   CalendarDaysIcon,
-  CheckCircleIcon,
   CubeIcon,
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { buildings, reservations } from '@/features/reservations/mockData.ts';
+import { useQuery } from '@tanstack/react-query';
+import { resourceDirectoryCountQueryOptions } from '@/queries/resources.ts';
+import { upcomingReservationsQueryOptions } from '@/queries/reservations.ts';
+import {
+  categoryLabel,
+  categoryDescription,
+} from '@/features/resources/resourceCategories.ts';
 
 export const Route = createFileRoute('/temp/')({
   component: ReservationHomePage,
@@ -27,6 +32,8 @@ const timeFormatter = new Intl.DateTimeFormat('en-US', {
 function ReservationHomePage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const [resourceSearch, setResourceSearch] = useState('');
+  const countQuery = useQuery(resourceDirectoryCountQueryOptions());
+  const reservationsQuery = useQuery(upcomingReservationsQueryOptions(3));
 
   function handleResourceSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +65,9 @@ function ReservationHomePage() {
             onSubmit={handleResourceSearch}
           >
             <label className="relative block">
-              <span className="sr-only">Search resources by name, building, or feature</span>
+              <span className="sr-only">
+                Search resources by name, building, or feature
+              </span>
               <MagnifyingGlassIcon
                 aria-hidden="true"
                 className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-base-content/70"
@@ -72,11 +81,17 @@ function ReservationHomePage() {
                 value={resourceSearch}
               />
             </label>
-            <button className="btn btn-secondary btn-lg w-full sm:w-auto" type="submit">
-              Search availability
+            <button
+              className="btn btn-secondary btn-lg w-full sm:w-auto"
+              type="submit"
+            >
+              Search resources
             </button>
           </form>
-          <p className="mt-3 text-sm text-primary-content/75" id="resource-search-help">
+          <p
+            className="mt-3 text-sm text-primary-content/75"
+            id="resource-search-help"
+          >
             Search by resource, building, or feature.
           </p>
           <details className="mt-5 max-w-xl border-t border-primary-content/20 pt-4 text-sm text-primary-content/85">
@@ -85,7 +100,9 @@ function ReservationHomePage() {
             </summary>
             <ol className="mt-3 list-decimal space-y-1 pl-5 leading-6">
               <li>Choose a resource and the date and time you need.</li>
-              <li>Review availability and any resource-specific requirements.</li>
+              <li>
+                Review availability and any resource-specific requirements.
+              </li>
               <li>Confirm your reservation request before submitting it.</li>
             </ol>
           </details>
@@ -110,19 +127,36 @@ function ReservationHomePage() {
             <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
           </Link>
         </div>
+        {countQuery.isPending && (
+          <p className="mt-5" role="status">
+            Loading resource types and locations…
+          </p>
+        )}
+        {countQuery.isError && (
+          <div className="alert alert-error mt-5" role="alert">
+            <span>We could not load resource types and locations.</span>
+            <button
+              className="btn btn-sm"
+              onClick={() => void countQuery.refetch()}
+              type="button"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {countQuery.isSuccess && countQuery.data.types.length === 0 && (
+          <p className="mt-5">No resources are available to you yet.</p>
+        )}
         <div className="mt-5 grid gap-4 md:grid-cols-3">
-          {[
-            ['Rooms', 'Meeting, teaching, and collaboration spaces', '32'],
-            ['Benches', 'Shared lab workspaces within teaching labs', '14'],
-            ['Equipment', 'Standalone instruments and event equipment', '67'],
-          ].map(([title, description, count]) => (
+          {countQuery.data?.types.map(({ category, count }) => (
             <Link
               className="group rounded-sm border border-base-300 bg-base-200 p-5 transition hover:border-primary shadow-sm"
-              key={title}
+              key={category}
+              search={{ kind: category }}
               to="/temp/resources"
             >
               <div className="flex items-center justify-between">
-                {title === 'Equipment' ? (
+                {category === 'equipment' ? (
                   <CubeIcon
                     aria-hidden="true"
                     className="h-5 w-5 text-primary"
@@ -138,11 +172,11 @@ function ReservationHomePage() {
                 </span>
               </div>
               <h3 className="mt-4 text-lg font-semibold text-primary">
-                {title}
+                {categoryLabel(category)}
               </h3>
               <div className="mt-1 flex items-end justify-between gap-4">
                 <p className="text-sm leading-6 text-base-content/80">
-                  {description}
+                  {categoryDescription(category)}
                 </p>
                 <ArrowRightIcon
                   aria-hidden="true"
@@ -175,8 +209,29 @@ function ReservationHomePage() {
               View all
             </Link>
           </div>
+          {reservationsQuery.isPending && (
+            <p className="mt-5" role="status">
+              Loading upcoming reservations…
+            </p>
+          )}
+          {reservationsQuery.isError && (
+            <div className="alert alert-error mt-5" role="alert">
+              <span>We could not load your upcoming reservations.</span>
+              <button
+                className="btn btn-sm"
+                onClick={() => void reservationsQuery.refetch()}
+                type="button"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+          {reservationsQuery.isSuccess &&
+            reservationsQuery.data.length === 0 && (
+              <p className="mt-5">You have no upcoming reservations.</p>
+            )}
           <ul className="divide-y divide-base-300">
-            {reservations.slice(0, 2).map((reservation) => (
+            {reservationsQuery.data?.map((reservation) => (
               <li
                 className="flex flex-wrap items-center justify-between gap-4 py-5"
                 key={reservation.id}
@@ -206,9 +261,9 @@ function ReservationHomePage() {
                   </div>
                 </div>
                 <span
-                  className={`badge badge-soft ${reservation.status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}
+                  className={`badge badge-soft ${reservation.status === 'approved' ? 'badge-success' : 'badge-warning'}`}
                 >
-                  {reservation.status}
+                  {reservation.status === 'approved' ? 'confirmed' : 'pending'}
                 </span>
               </li>
             ))}
@@ -226,23 +281,41 @@ function ReservationHomePage() {
             className="mt-1 text-xl font-semibold text-primary"
             id="buildings-heading"
           >
-            Campus buildings
+            Campus locations
           </h2>
+          {countQuery.isPending && (
+            <p className="mt-5" role="status">
+              Loading locations…
+            </p>
+          )}
+          {countQuery.isError && (
+            <p className="mt-5">
+              Locations could not be loaded. Retry using the resource types
+              section.
+            </p>
+          )}
+          {countQuery.isSuccess && countQuery.data.locations.length === 0 && (
+            <p className="mt-5">No locations are available to you yet.</p>
+          )}
           <ul className="mt-5 space-y-4">
-            {buildings.map((building) => (
-              <li className="rounded-sm border border-base-300 bg-base-200 p-4 shadow-sm" key={building.code}>
-                <div className="flex items-start justify-between gap-3">
+            {countQuery.data?.locations.map((building) => (
+              <li key={building.spaceId}>
+                <Link
+                  className="group flex items-start justify-between gap-3 rounded-sm border border-base-300 bg-base-200 p-4 shadow-sm transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  search={{ building: building.spaceId }}
+                  to="/temp/resources"
+                >
                   <div>
                     <h3 className="font-semibold">{building.name}</h3>
                     <p className="mt-1 text-sm text-base-content/80">
-                      {building.resourceCount} reservable resources
+                      {building.count} resources
                     </p>
                   </div>
-                  <CheckCircleIcon
+                  <ArrowRightIcon
                     aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-success"
+                    className="h-5 w-5 shrink-0 text-primary transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:transform-none"
                   />
-                </div>
+                </Link>
               </li>
             ))}
           </ul>

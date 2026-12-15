@@ -13,15 +13,17 @@ export type UpcomingReservation = {
   status: 'approved' | 'pending';
 };
 
-export const upcomingReservationsQueryOptions = () =>
+export const upcomingReservationsKey = ['reservations', 'upcoming'] as const;
+
+export const upcomingReservationsQueryOptions = (limit?: number) =>
   queryOptions({
     queryFn: ({ signal }) =>
       fetchJson<UpcomingReservation[]>(
-        '/api/reservations/upcoming',
+        `/api/reservations/upcoming${limit === undefined ? '' : `?limit=${limit}`}`,
         { cache: 'no-store' },
         signal
       ),
-    queryKey: ['reservations', 'upcoming'] as const,
+    queryKey: [...upcomingReservationsKey, limit] as const,
     retry: (failureCount, error) =>
       !(
         error instanceof HttpError &&
