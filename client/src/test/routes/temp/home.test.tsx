@@ -61,6 +61,10 @@ describe('booking homepage', () => {
       });
       expect(within(locations).getByText('Hunt Hall')).toBeInTheDocument();
       expect(within(locations).getByText('6 resources')).toBeInTheDocument();
+      expect(within(locations).getByRole('link')).toHaveAttribute(
+        'href',
+        '/temp/resources?building=8'
+      );
       await userEvent.type(screen.getByRole('searchbox'), 'projector');
       await userEvent.click(
         screen.getByRole('button', { name: 'Search resources' })
