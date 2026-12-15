@@ -61,7 +61,7 @@ function ReservationHomePage() {
               <span className="sr-only">Search resources by name, building, or feature</span>
               <MagnifyingGlassIcon
                 aria-hidden="true"
-                className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-base-content/60"
+                className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-base-content/70"
               />
               <input
                 aria-describedby="resource-search-help"
@@ -80,7 +80,7 @@ function ReservationHomePage() {
             Search by resource, building, or feature.
           </p>
           <details className="mt-5 max-w-xl border-t border-primary-content/20 pt-4 text-sm text-primary-content/85">
-            <summary className="cursor-pointer font-medium text-primary-content underline underline-offset-4 hover:text-secondary">
+            <summary className="cursor-pointer font-medium text-primary-content underline underline-offset-4 hover:text-primary-content/85">
               Need help booking? View reservation guidelines.
             </summary>
             <ol className="mt-3 list-decimal space-y-1 pl-5 leading-6">
@@ -95,7 +95,7 @@ function ReservationHomePage() {
       <section aria-labelledby="browse-heading" className="mt-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold tracking-wide text-base-content/60 uppercase">
+            <p className="text-sm font-semibold tracking-wide text-base-content/70 uppercase">
               Browse by resource
             </p>
             <h2
@@ -133,7 +133,7 @@ function ReservationHomePage() {
                     className="h-5 w-5 text-primary"
                   />
                 )}
-                <span className="text-sm text-base-content/60">
+                <span className="text-sm text-base-content/70">
                   {count} available
                 </span>
               </div>
@@ -161,7 +161,7 @@ function ReservationHomePage() {
         >
           <div className="flex items-center justify-between gap-4 border-b border-base-300 pb-5">
             <div>
-              <p className="text-sm font-semibold tracking-wide text-base-content/60 uppercase">
+              <p className="text-sm font-semibold tracking-wide text-base-content/70 uppercase">
                 Your schedule
               </p>
               <h2
@@ -206,7 +206,7 @@ function ReservationHomePage() {
                   </div>
                 </div>
                 <span
-                  className={`badge ${reservation.status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}
+                  className={`badge badge-soft ${reservation.status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}
                 >
                   {reservation.status}
                 </span>
@@ -219,7 +219,7 @@ function ReservationHomePage() {
           aria-labelledby="buildings-heading"
           className="rounded-sm border border-base-300 bg-base-300/60 p-6 shadow-sm sm:p-8"
         >
-          <p className="text-sm font-semibold tracking-wide text-base-content/60 uppercase">
+          <p className="text-sm font-semibold tracking-wide text-base-content/70 uppercase">
             Locations
           </p>
           <h2

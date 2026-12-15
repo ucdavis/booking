@@ -34,13 +34,13 @@ function ManageResourcesPage() {
             <tbody>
               {resources.map((resource) => (
                 <tr key={resource.id}>
-                  <td><div className="font-semibold">{resource.name}</div><div className="mt-1 text-xs text-base-content/60">{resource.id}</div></td>
-                  <td><span className="badge badge-outline badge-sm">{resourceKindLabels[resource.kind]}</span></td>
+                  <td><div className="font-semibold">{resource.name}</div><div className="mt-1 text-xs text-base-content/70">{resource.id}</div></td>
+                  <td><span className="badge badge-soft badge-sm">{resourceKindLabels[resource.kind]}</span></td>
                   <td className="text-sm">{resource.reservationMode === 'child-resources' ? 'Child benches only' : 'Entire resource'}</td>
                   <td>{resource.building}</td>
                   <td>{resource.parentName ?? resource.floor ?? '—'}</td>
                   <td className="text-sm">{resource.trainingRequired ? 'Training' : resource.requiresApproval ? 'Approval' : 'None'}</td>
-                  <td><span className={`badge badge-sm ${resource.availability === 'available' ? 'badge-success' : resource.availability === 'limited' ? 'badge-warning' : 'badge-error'}`}>{resource.availability}</span></td>
+                  <td><span className={`badge badge-soft badge-sm ${resource.availability === 'available' ? 'badge-success' : resource.availability === 'limited' ? 'badge-warning' : 'badge-error'}`}>{resource.availability}</span></td>
                   <td><Link className="btn btn-ghost btn-sm" params={{ resourceId: resource.id }} to="/temp/resources/$resourceId">Edit</Link></td>
                 </tr>
               ))}
@@ -48,7 +48,7 @@ function ManageResourcesPage() {
           </table>
         </div>
       </section>
-      <aside className="alert mt-8 bg-primary/10 text-base-content"><WrenchScrewdriverIcon aria-hidden="true" className="h-5 w-5 text-primary" /><div><h2 className="font-semibold">Front-end prototype</h2><p className="text-sm">Inventory actions are intentionally visual only until the API and permissions are in place.</p></div></aside>
+      <aside className="alert alert-soft mt-8 bg-primary/10 text-base-content"><WrenchScrewdriverIcon aria-hidden="true" className="h-5 w-5" /><div><h2 className="font-semibold">Front-end prototype</h2><p className="text-sm">Inventory actions are intentionally visual only until the API and permissions are in place.</p></div></aside>
     </main>
   );
 }

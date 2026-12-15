@@ -228,19 +228,19 @@ export function SpaceTeamsDialog({
           Assigned teams can create resources in this space while it is active.
         </p>
         {accessDenied ? (
-          <p className="alert alert-error mt-6" role="alert">
+          <p className="alert alert-soft alert-error mt-6" role="alert">
             You no longer have permission to manage teams for this space.
           </p>
         ) : (
           <>
             {!space.isActive && (
-              <p className="alert alert-warning mt-5" role="status">
+              <p className="alert alert-soft alert-warning mt-5" role="status">
                 This space is inactive. Teams cannot create new resources here
                 until it is active.
               </p>
             )}
             {notice && (
-              <p className="alert alert-success mt-5" role="status">
+              <p className="alert alert-soft alert-success mt-5" role="status">
                 {notice}
               </p>
             )}
@@ -521,7 +521,7 @@ export function SpaceTeamsDialog({
               )}
             </section>
             {actionError && (
-              <p className="alert alert-error mt-5" role="alert">
+              <p className="alert alert-soft alert-error mt-5" role="alert">
                 {actionError}
               </p>
             )}

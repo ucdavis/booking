@@ -369,11 +369,14 @@ describe('team resource templates', () => {
     expect(
       systemRow.queryByRole('link', { name: /Edit/ })
     ).not.toBeInTheDocument();
-    expect(
-      systemRow.getByRole('button', {
-        name: 'Duplicate System equipment into team',
-      })
-    ).toBeEnabled();
+    const duplicateButton = systemRow.getByRole('button', {
+      name: 'Duplicate into team System equipment',
+    });
+    expect(duplicateButton).toBeEnabled();
+    expect(duplicateButton).toHaveTextContent('Duplicate into team');
+    expect(duplicateButton).toHaveAccessibleName(
+      expect.stringContaining(duplicateButton.textContent!.trim())
+    );
     expect(
       screen.queryByRole('row', { name: /Old team equipment/ })
     ).not.toBeInTheDocument();
@@ -451,7 +454,7 @@ describe('team resource templates', () => {
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Duplicate System equipment into team',
+        name: 'Duplicate into team System equipment',
       })
     );
 

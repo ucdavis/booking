@@ -47,7 +47,7 @@ function MyProfilePage() {
       </p>
 
       {user.isEmulating && (
-        <div className="alert alert-warning mt-6" role="status">
+        <div className="alert alert-soft alert-warning mt-6" role="status">
           <UserCircleIcon aria-hidden="true" className="h-6 w-6 shrink-0" />
           <div className="min-w-0">
             <p className="font-semibold">You are emulating another user</p>
@@ -127,7 +127,7 @@ function MyProfilePage() {
             <dt className="text-sm font-normal text-base-content/75">Site access</dt>
             <dd className="mt-2">
               <span
-                className={`badge badge-outline ${user.isSiteAdmin ? 'badge-primary' : ''}`}
+                className={`badge badge-soft ${user.isSiteAdmin ? 'badge-primary' : ''}`}
               >
                 {user.isSiteAdmin ? 'Site administrator' : 'Standard user'}
               </span>
@@ -194,7 +194,7 @@ function MyProfilePage() {
                             <div className="flex flex-wrap gap-1">
                               {team.roles.map((role) => (
                                 <span
-                                  className="badge badge-outline badge-sm"
+                                  className="badge badge-soft badge-sm"
                                   key={role}
                                 >
                                   {teamRoleLabels[role]}

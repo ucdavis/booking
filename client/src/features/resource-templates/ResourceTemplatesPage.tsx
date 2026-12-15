@@ -139,7 +139,7 @@ export function ResourceTemplatesPage({ teamSlug }: { teamSlug?: string }) {
     },
     {
       accessorKey: 'isActive',
-      cell: ({ row }) => <span className={`badge ${row.original.isActive ? 'badge-success' : 'badge-neutral'}`}>{row.original.isActive ? 'Active' : 'Archived'}</span>,
+      cell: ({ row }) => <span className={`badge badge-soft ${row.original.isActive ? 'badge-success' : 'badge-neutral'}`}>{row.original.isActive ? 'Active' : 'Archived'}</span>,
       header: 'Status',
     },
     {
@@ -151,13 +151,15 @@ export function ResourceTemplatesPage({ teamSlug }: { teamSlug?: string }) {
       cell: ({ row }) => {
         const template = row.original;
         const canEdit = template.isActive && !isSystemTemplate(template);
-        const duplicateLabel = isSystemTemplate(template) ? 'Duplicate into team' : 'Duplicate';
+        const duplicateLabel = duplicateMutation.isPending && duplicateMutation.variables === template.id
+          ? 'Duplicating…'
+          : isSystemTemplate(template) ? 'Duplicate into team' : 'Duplicate';
         return <div className="flex flex-wrap gap-2">
           <Link aria-label={`View ${template.name}`} className="btn btn-ghost btn-sm w-16" {...templateLink(template.id, true)}>View</Link>
           {canEdit && <Link aria-label={`Edit ${template.name}`} className="btn btn-ghost btn-sm w-16" {...templateLink(template.id)}>Edit</Link>}
-          <button aria-label={`Duplicate ${template.name}${isSystemTemplate(template) ? ' into team' : ''}`} className="btn btn-outline btn-sm" disabled={duplicateMutation.isPending} onClick={() => duplicateMutation.mutate(template.id)} type="button">
+          <button aria-label={`${duplicateLabel} ${template.name}`} className="btn btn-outline btn-sm" disabled={duplicateMutation.isPending} onClick={() => duplicateMutation.mutate(template.id)} type="button">
             <DocumentDuplicateIcon aria-hidden="true" className="h-4 w-4" />
-            {duplicateMutation.isPending && duplicateMutation.variables === template.id ? 'Duplicating…' : duplicateLabel}
+            {duplicateLabel}
           </button>
         </div>;
       },
@@ -205,7 +207,7 @@ export function ResourceTemplatesPage({ teamSlug }: { teamSlug?: string }) {
             {teamSlug && <h3 className="mb-4 text-xl font-semibold text-primary">{title}</h3>}
             {isSystem
               ? <p className="mb-6 text-sm text-base-content/80">View a system template or duplicate it into your team to customize it.</p>
-              : <label className="mb-6 flex items-center gap-3 text-sm font-semibold text-base-content"><input checked={showArchived} className="checkbox checkbox-sm" onChange={(event) => setShowArchived(event.target.checked)} type="checkbox" />Include archived templates</label>}
+              : <label className="mb-6 flex items-center gap-3 text-sm font-semibold text-base-content"><input checked={showArchived} className="checkbox checkbox-primary checkbox-sm" onChange={(event) => setShowArchived(event.target.checked)} type="checkbox" />Include archived templates</label>}
             {templates.length === 0 ? <p className="py-8 text-center text-base-content/80">{isSystem
               ? 'No active system templates are available.'
               : showArchived ? 'No templates have been created yet. Create a template to get started.' : 'No active templates. Create a template or include archived templates.'}</p>

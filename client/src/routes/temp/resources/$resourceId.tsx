@@ -75,7 +75,7 @@ function ResourceReservationPage() {
   if (resourceQuery.isError) {
     return (
       <main className="content-container py-16">
-        <div className="alert alert-error" role="alert">
+        <div className="alert alert-soft alert-error" role="alert">
           <span>We could not load this resource.</span>
           <button
             className="btn btn-sm"
@@ -329,7 +329,7 @@ function ResourceReservationContent({
                 <div className="mt-5 grid grid-cols-7 gap-1 text-center sm:gap-2">
                   {weekdays.map((day) => (
                     <span
-                      className="py-2 text-xs font-bold tracking-wide text-base-content/60 uppercase"
+                      className="py-2 text-xs font-bold tracking-wide text-base-content/70 uppercase"
                       key={day}
                     >
                       {day}
