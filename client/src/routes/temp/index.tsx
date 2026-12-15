@@ -261,7 +261,7 @@ function ReservationHomePage() {
                   </div>
                 </div>
                 <span
-                  className={`badge badge-soft ${reservation.status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}
+                  className={`badge badge-soft ${reservation.status === 'approved' ? 'badge-success' : 'badge-warning'}`}
                 >
                   {reservation.status === 'approved' ? 'confirmed' : 'pending'}
                 </span>
