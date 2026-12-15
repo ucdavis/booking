@@ -2,6 +2,9 @@ using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Server.Controllers;
 using Server.Core.Domain;
 using Server.Models.Resources;
@@ -65,7 +68,7 @@ public class ResourcesControllerTests
         await db.SaveChangesAsync();
         var ids = new[] { root.Id, child.Id, nested.Id };
         db.ChangeTracker.Clear();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -140,7 +143,7 @@ public class ResourcesControllerTests
             });
         }
         await db.SaveChangesAsync();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -190,7 +193,7 @@ public class ResourcesControllerTests
         if (scenario == "cycle") root.ParentResourceId = child.Id;
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -255,7 +258,7 @@ public class ResourcesControllerTests
         var leaf = Create("F leaf", deeper);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -311,7 +314,7 @@ public class ResourcesControllerTests
         db.Resources.Add(resource);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        var controller = new ResourcesController(db)
+        var controller = new ResourcesController(db, NullLogger<ResourcesController>.Instance, new TestEnvironment())
         {
             ControllerContext = new ControllerContext
             {
@@ -343,5 +346,13 @@ public class ResourcesControllerTests
             result.Result.Should().BeOfType<NotFoundObjectResult>();
         }
         db.ChangeTracker.Entries().Should().BeEmpty();
+    }
+
+    private sealed class TestEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = Environments.Production;
+        public string ApplicationName { get; set; } = "Server.Tests";
+        public string ContentRootPath { get; set; } = "/";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }
