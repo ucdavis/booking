@@ -9,13 +9,18 @@
   --color-main-border: #dfdfdf;
 
   --color-primary-color: #022851;
-  --color-secondary-color: #ffbf00;
-  --color-accent-color: var(--color-ucd-tahoe);
-  --color-error-color: var(--color-ucd-strawberry);
-  --color-info-color: var(--color-ucd-arboretum);
+  --color-secondary-color: var(--color-info-color);
+  --color-accent-color: #006e8d;
+  --color-error-color: #c12736;
+  --color-info-color: #007267;
   --color-neutral-color: oklch(14% 0.005 285.823);
-  --color-success-color: var(--color-ucd-sage);
-  --color-warning-color: var(--color-ucd-sunflower);
+  --color-success-color: #397053;
+  --color-warning-color: #825f00;
+  --color-field-border: color-mix(
+    in oklab,
+    var(--color-base-content) 55%,
+    transparent
+  );
 }
 
 @plugin "daisyui/theme" {
@@ -30,22 +35,22 @@
   --color-primary-content: var(--color-light-font);
 
   --color-secondary: var(--color-secondary-color);
-  --color-secondary-content: var(--color-primary-color);
+  --color-secondary-content: var(--color-light-font);
 
   --color-error: var(--color-error-color);
   --color-error-content: var(--color-light-bg-200);
 
   --color-info: var(--color-info-color);
-  --color-info-content: var(--color-dark-font);
+  --color-info-content: var(--color-light-font);
 
   --color-accent: var(--color-accent-color);
-  --color-accent-content: var(--color-dark-font);
+  --color-accent-content: var(--color-light-font);
 
   --color-success: var(--color-success-color);
-  --color-success-content: var(--color-dark-font);
+  --color-success-content: var(--color-light-font);
 
   --color-warning: var(--color-warning-color);
-  --color-warning-content: var(--color-dark-font);
+  --color-warning-content: var(--color-light-font);
 
   --color-neutral: var(--color-neutral-color);
   --color-neutral-content: var(--color-light-font);
@@ -58,6 +63,26 @@ body {
 
 body {
   font-family: var(--font-sans);
+}
+
+.badge,
+.alert {
+  color: var(--color-base-content);
+}
+
+input:enabled::placeholder,
+textarea:enabled::placeholder {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+@layer utilities {
+  @layer daisyui.component {
+    .input,
+    .select,
+    .textarea {
+      --input-color: var(--color-field-border);
+    }
+  }
 }
 
 @utility content-container {

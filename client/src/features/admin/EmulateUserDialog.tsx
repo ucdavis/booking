@@ -147,7 +147,7 @@ export function EmulateUserDialog({
               {candidatesQuery.isFetching ? 'Searching…' : 'Search'}
             </button>
           </div>
-          <p className="mt-2 text-sm text-base-content/60">
+          <p className="mt-2 text-sm text-base-content/70">
             Use the exact email address or ID. Names and partial matches are not
             searched.
           </p>
@@ -160,7 +160,7 @@ export function EmulateUserDialog({
             </p>
           )}
           {submittedQuery && candidatesQuery.isError && (
-            <p className="alert alert-error" role="alert">
+            <p className="alert alert-soft alert-error" role="alert">
               {emulationErrorMessage(
                 candidatesQuery.error,
                 'We could not search for that person. Please try again.'
@@ -245,7 +245,7 @@ export function EmulateUserDialog({
         </div>
 
         {startMutation.isError && (
-          <p className="alert alert-error mt-4" role="alert">
+          <p className="alert alert-soft alert-error mt-4" role="alert">
             {emulationErrorMessage(
               startMutation.error,
               'We could not start emulating this user. Search again and retry.'

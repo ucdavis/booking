@@ -85,7 +85,7 @@ export function ResourcePage({
     return (
       <>
         {(optionsQuery.isError || resourceQuery.isError) && (
-          <p className="alert alert-warning mb-4" role="status">
+          <p className="alert alert-soft alert-warning mb-4" role="status">
             We could not refresh these settings. Your current draft is still
             available.
           </p>
@@ -134,7 +134,7 @@ export function ResourcePage({
           Loading resource…
         </p>
       ) : optionsQuery.isError || resourceQuery.isError ? (
-        <p className="alert alert-error mt-6" role="alert">
+        <p className="alert alert-soft alert-error mt-6" role="alert">
           We could not load the resource settings. Return to the resource list
           and try again.
         </p>

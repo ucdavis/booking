@@ -119,7 +119,7 @@ function SiteAdminPage() {
         </Link>
       </section>
       <DevelopmentCalendar />
-      <p className="mt-8 max-w-2xl text-sm text-base-content/60">
+      <p className="mt-8 max-w-2xl text-sm text-base-content/70">
         Site administrators have access across Booking. Team administrators
         manage their own teams and resources; team permissions do not grant
         access here.
