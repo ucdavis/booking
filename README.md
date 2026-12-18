@@ -476,3 +476,9 @@ And as always, after updating dependencies, make sure to run `dotnet build` and 
 - `dotnet watch` - Start with hot reload
 - `dotnet build` - Build the application
 - `dotnet test` - Run tests
+
+## Accessibility checks
+
+Run `npm run check:a11y` for Playwright and axe journeys in a disposable seeded
+Docker sandbox. CI reports accessibility findings in a separate advisory workflow.
+See [accessibility checks](docs/ACCESSIBILITY.md) for installation, coverage and reports.

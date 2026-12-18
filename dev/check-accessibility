@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+project="booking-a11y-$(date -u +%Y%m%d%H%M%S)-$$"
+if [[ "${1:-}" == --name ]]; then
+  [[ $# -ge 2 ]] || { echo 'Usage: dev/check-accessibility [--name <unused-name>] [-- <Playwright arguments>]' >&2; exit 2; }
+  project="$2"
+  shift 2
+fi
+[[ "${1:-}" != -- ]] || shift
+[[ "$project" =~ ^booking-a11y-[a-z0-9][a-z0-9_-]*$ ]] || { echo 'Name must start with booking-a11y- and contain lowercase letters, digits, dashes or underscores.' >&2; exit 2; }
+# Never load a developer .env file. Both published ports are allocated by Docker.
+export SANDBOX_PROJECT="$project" SANDBOX_PORT=0 SANDBOX_MAIL_PORT=0
+compose=(docker compose --env-file /dev/null --project-name "$project" --file .devcontainer/docker-compose.sandbox.yml)
+# Refuse existing resources before taking ownership of cleanup.
+containers="$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
+volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=$project")"
+networks="$(docker network ls -q --filter "label=com.docker.compose.project=$project")"
+if [[ -n "$containers$volumes$networks" ]]; then
+  echo "Sandbox '$project' already has Docker resources. Choose a fresh name; existing resources were left untouched." >&2
+  exit 2
+fi
+cleanup() {
+  local result=$?
+  trap - EXIT INT TERM
+  if (( result != 0 )); then
+    "${compose[@]}" logs --no-color --tail 80 >&2 || true
+  fi
+  "${compose[@]}" down --volumes --remove-orphans || { if (( result == 0 )); then result=1; fi; }
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  printf 'sandbox_owned=true\n' >> "$GITHUB_OUTPUT"
+fi
+"${compose[@]}" up --build --wait --wait-timeout 300
+# Test-only site administrator; never change the normal Basic User's permissions.
+# This SQL is only run after creating a fresh, owned sandbox.
+"${compose[@]}" exec -T sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P SandboxOnly123! -C -b -d BookingSandbox < dev/accessibility-fixtures.sql
+address="$("${compose[@]}" port app 8080)"
+export A11Y_BASE_URL="http://$address"
+npm run test:a11y -- "$@"
